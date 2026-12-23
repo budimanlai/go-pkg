@@ -51,7 +51,7 @@ For error responses:
 ## Installation
 
 ```bash
-go get github.com/budimanlai/go-pkg/response
+go get github.com/Volta-Global/go-pkg/response
 ```
 
 ## Quick Start
@@ -60,7 +60,7 @@ go get github.com/budimanlai/go-pkg/response
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -86,8 +86,8 @@ func main() {
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/i18n"
-    "github.com/budimanlai/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -168,7 +168,7 @@ func main() {
 
 - Go 1.18 or higher
 - Fiber v2
-- github.com/budimanlai/go-pkg/i18n (for i18n features)
+- github.com/Volta-Global/go-pkg/i18n (for i18n features)
 
 ## Related Packages
 

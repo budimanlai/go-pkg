@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/budimanlai/go-pkg/v3/logger"
+	"github.com/Volta-Global/go-pkg/v3/logger"
 	"gorm.io/gorm"
 )
 

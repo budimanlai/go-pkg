@@ -36,13 +36,13 @@ Before creating any utility function, validation, response handler, or helper:
 
 This project uses the following utility libraries. Check their documentation before implementing common functionality:
 
-### go-pkg (github.com/budimanlai/go-pkg)
+### go-pkg (github.com/Volta-Global/go-pkg)
 
 **Purpose:** Common utilities for Go web applications
 
 **Documentation:**
-- **Primary:** `./vendor/github.com/budimanlai/go-pkg/docs/AI_AGENT_GUIDE.md` (if vendored)
-- **Fallback:** https://github.com/budimanlai/go-pkg/blob/master/docs/AI_AGENT_GUIDE.md
+- **Primary:** `./vendor/github.com/Volta-Global/go-pkg/docs/AI_AGENT_GUIDE.md` (if vendored)
+- **Fallback:** https://github.com/Volta-Global/go-pkg/blob/master/docs/AI_AGENT_GUIDE.md
 
 **When to check:** Before implementing:
 - Password hashing or authentication
@@ -97,14 +97,14 @@ grep -r "func.*[FunctionName]" ./vendor/
 cat go.mod | grep "github.com"
 
 # Search current project usage
-grep -r "github.com/budimanlai/go-pkg" --include="*.go"
+grep -r "github.com/Volta-Global/go-pkg" --include="*.go"
 ```
 
 ### View external documentation
 
 ```bash
 # If vendored
-cat ./vendor/github.com/budimanlai/go-pkg/docs/AI_AGENT_GUIDE.md
+cat ./vendor/github.com/Volta-Global/go-pkg/docs/AI_AGENT_GUIDE.md
 
 # If using go modules (download dependency docs)
 go mod download
@@ -162,15 +162,15 @@ Ask yourself:
 
 1. **Vendor directory** (fastest, always available)
    ```bash
-   ls -la ./vendor/github.com/budimanlai/go-pkg/docs/
+   ls -la ./vendor/github.com/Volta-Global/go-pkg/docs/
    ```
 
 2. **Online repository** (when vendor not available)
-   - go-pkg: https://github.com/budimanlai/go-pkg/tree/master/docs
+   - go-pkg: https://github.com/Volta-Global/go-pkg/tree/master/docs
 
 3. **Source code** (when docs unclear)
    ```bash
-   cat ./vendor/github.com/budimanlai/go-pkg/[package]/[file].go
+   cat ./vendor/github.com/Volta-Global/go-pkg/[package]/[file].go
    ```
 
 ### Key Documentation Files
@@ -237,7 +237,7 @@ If your project uses 3 external libraries (go-pkg, go-utils, business-lib):
 ```markdown
 ## External Dependencies
 
-### go-pkg (github.com/budimanlai/go-pkg)
+### go-pkg (github.com/Volta-Global/go-pkg)
 **Documentation:** `./vendor/.../docs/AI_AGENT_GUIDE.md`
 **Check before:** Common web utilities
 

@@ -16,7 +16,7 @@ The storage package provides a unified abstraction for file storage operations, 
 ## Installation
 
 ```bash
-go get github.com/budimanlai/go-pkg/v3/storage
+go get github.com/Volta-Global/go-pkg/v3/storage
 go get github.com/aws/aws-sdk-go-v2/service/s3
 go get github.com/aws/aws-sdk-go-v2/feature/s3/manager
 ```
@@ -67,7 +67,7 @@ package main
 import (
     "fmt"
 
-    "github.com/budimanlai/go-pkg/v3/storage"
+    "github.com/Volta-Global/go-pkg/v3/storage"
 )
 
 func main() {
@@ -137,7 +137,7 @@ package main
 import (
     "fmt"
 
-    "github.com/budimanlai/go-pkg/v3/storage"
+    "github.com/Volta-Global/go-pkg/v3/storage"
 )
 
 func main() {
@@ -263,7 +263,7 @@ package main
 import (
     "os"
 
-    "github.com/budimanlai/go-pkg/v3/storage"
+    "github.com/Volta-Global/go-pkg/v3/storage"
 )
 
 func newFileStorage() *storage.Storage {

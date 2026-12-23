@@ -1,7 +1,7 @@
 package response
 
 import (
-	"github.com/budimanlai/go-pkg/v3/i18n"
+	"github.com/Volta-Global/go-pkg/v3/i18n"
 	"github.com/gofiber/fiber/v3"
 )
 

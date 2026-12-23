@@ -12,10 +12,10 @@ The `databases` package provides database connection management using GORM, supp
 
 ## Installation
 
-This package is part of `github.com/budimanlai/go-pkg`. Import it as:
+This package is part of `github.com/Volta-Global/go-pkg`. Import it as:
 
 ```go
-import "github.com/budimanlai/go-pkg/databases"
+import "github.com/Volta-Global/go-pkg/databases"
 ```
 
 ## Quick Start
@@ -163,7 +163,7 @@ package main
 import (
     "log"
     "time"
-    "github.com/budimanlai/go-pkg/databases"
+    "github.com/Volta-Global/go-pkg/databases"
 )
 
 type User struct {

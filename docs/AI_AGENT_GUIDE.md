@@ -19,7 +19,7 @@ This document is specifically designed for AI coding agents to understand and ut
 ## Import Path
 
 ```go
-import "github.com/budimanlai/go-pkg/<package>"
+import "github.com/Volta-Global/go-pkg/<package>"
 ```
 
 ---
@@ -30,7 +30,7 @@ import "github.com/budimanlai/go-pkg/<package>"
 
 **Password Hashing:**
 ```go
-import "github.com/budimanlai/go-pkg/security"
+import "github.com/Volta-Global/go-pkg/security"
 
 // Hash password during registration
 hashedPassword := security.HashPassword("userPassword123")
@@ -43,7 +43,7 @@ isValid, err := security.CheckPasswordHash("userPassword123", hashedPassword)
 
 **Middleware Authentication:**
 ```go
-import "github.com/budimanlai/go-pkg/middleware/auth"
+import "github.com/Volta-Global/go-pkg/middleware/auth"
 
 // JWT Authentication
 jwtAuth := auth.NewJWTAuth(auth.JWTConfig{
@@ -71,7 +71,7 @@ app.Use(basicAuth.Middleware())
 ### File Storage
 
 ```go
-import "github.com/budimanlai/go-pkg/storage"
+import "github.com/Volta-Global/go-pkg/storage"
 
 // Local Storage
 localStorage, _ := storage.NewLocalStorage(storage.LocalStorageConfig{
@@ -103,7 +103,7 @@ localStorage.Delete(context.Background(), "images/photo.jpg")
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -127,7 +127,7 @@ response.NotFoundWithI18n(c, "error.not_found")
 ### Validation
 
 ```go
-import "github.com/budimanlai/go-pkg/validator"
+import "github.com/Volta-Global/go-pkg/validator"
 
 // Define struct with validation tags
 type RegisterRequest struct {
@@ -162,7 +162,7 @@ if err := v.ValidateStruct(req); err != nil {
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/i18n"
     "github.com/gofiber/fiber/v2"
     "golang.org/x/text/language"
 )
@@ -196,7 +196,7 @@ func handler(c *fiber.Ctx) error {
 ### Database Management (GORM)
 
 ```go
-import "github.com/budimanlai/go-pkg/databases"
+import "github.com/Volta-Global/go-pkg/databases"
 
 // Setup database connection
 config := databases.DbConfig{
@@ -231,7 +231,7 @@ db.Find(&users)
 #### JSON Operations
 
 ```go
-import "github.com/budimanlai/go-pkg/helpers"
+import "github.com/Volta-Global/go-pkg/helpers"
 
 // Unmarshal JSON string to struct (generic)
 type User struct {
@@ -253,7 +253,7 @@ user2, err := helpers.UnmarshalFromMap[User](dataMap)
 #### Pointer Operations
 
 ```go
-import "github.com/budimanlai/go-pkg/helpers"
+import "github.com/Volta-Global/go-pkg/helpers"
 
 // Create pointer (generic)
 intPtr := helpers.Pointer(42)           // *int
@@ -269,7 +269,7 @@ str := helpers.DerefPointer(strPtr, "default") // Returns "hello"
 #### String & ID Generation
 
 ```go
-import "github.com/budimanlai/go-pkg/helpers"
+import "github.com/Volta-Global/go-pkg/helpers"
 
 // Generate transaction ID (YYMMDDHHMMSS + 4 random digits)
 trxID := helpers.GenerateTrxID()
@@ -304,7 +304,7 @@ phone2 := helpers.NormalizePhoneNumber("08123456789")
 #### Date Operations
 
 ```go
-import "github.com/budimanlai/go-pkg/helpers"
+import "github.com/Volta-Global/go-pkg/helpers"
 
 // Parse date string to time.Time
 date, err := helpers.StringToDate("2024-11-20")
@@ -316,7 +316,7 @@ date, err := helpers.StringToDate("2024-11-20")
 #### UTCTime
 
 ```go
-import "github.com/budimanlai/go-pkg/types"
+import "github.com/Volta-Global/go-pkg/types"
 
 // Use in structs for consistent UTC JSON serialization
 type Event struct {
@@ -345,9 +345,9 @@ event := Event{
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/response"
-    "github.com/budimanlai/go-pkg/validator"
-    "github.com/budimanlai/go-pkg/security"
+    "github.com/Volta-Global/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/Volta-Global/go-pkg/security"
     "github.com/gofiber/fiber/v2"
 )
 
