@@ -1,8 +1,8 @@
 # go-pkg
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Go Report Card](https://goreportcard.com/badge/github.com/budimanlai/go-pkg)](https://goreportcard.com/report/github.com/budimanlai/go-pkg)
-[![GoDoc](https://godoc.org/github.com/budimanlai/go-pkg?status.svg)](https://godoc.org/github.com/budimanlai/go-pkg)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Volta-Global/go-pkg)](https://goreportcard.com/report/github.com/Volta-Global/go-pkg)
+[![GoDoc](https://godoc.org/github.com/Volta-Global/go-pkg?status.svg)](https://godoc.org/github.com/Volta-Global/go-pkg)
 
 A comprehensive Go utility package providing essential tools for web development, including a generic 3-layer CRUD foundation, internationalization (i18n), HTTP response handling, custom types, and helper functions.
 
@@ -23,7 +23,7 @@ A comprehensive Go utility package providing essential tools for web development
 ## Installation
 
 ```bash
-go get github.com/budimanlai/go-pkg
+go get github.com/Volta-Global/go-pkg
 ```
 
 ## Quick Start
@@ -32,9 +32,9 @@ go get github.com/budimanlai/go-pkg
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/i18n"
-    "github.com/budimanlai/go-pkg/response"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/types"
     "github.com/gofiber/fiber/v2"
     "golang.org/x/text/language"
 )
@@ -59,7 +59,7 @@ app.Get("/", func(c *fiber.Ctx) error {
 ### Custom Time Type
 
 ```go
-import "github.com/budimanlai/go-pkg/types"
+import "github.com/Volta-Global/go-pkg/types"
 
 type Event struct {
     CreatedAt types.UTCTime `json:"created_at"`
@@ -121,7 +121,7 @@ The validator package documentation is organized in the [docs/validator/](docs/v
 Abstraction layer for file storage operations supporting multiple backends:
 
 ```go
-import "github.com/budimanlai/go-pkg/storage"
+import "github.com/Volta-Global/go-pkg/storage"
 
 // Local storage
 localStorage, _ := storage.NewLocalStorage(storage.LocalStorageConfig{
@@ -155,7 +155,7 @@ url, _ := localStorage.Put(context.Background(), "images/photo.jpg", file, nil)
 Authentication middleware for Fiber applications with flexible configuration:
 
 ```go
-import "github.com/budimanlai/go-pkg/middleware/auth"
+import "github.com/Volta-Global/go-pkg/middleware/auth"
 
 // JWT Authentication
 jwtAuth := auth.NewJWTAuth(auth.JWTConfig{

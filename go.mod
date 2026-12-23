@@ -1,4 +1,4 @@
-module github.com/budimanlai/go-pkg
+module github.com/Volta-Global/go-pkg
 
 go 1.25.1
 

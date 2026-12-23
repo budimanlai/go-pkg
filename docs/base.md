@@ -17,10 +17,10 @@ The `base` package provides a generic 3-layer architecture foundation (Repositor
 
 ## Installation
 
-This package is part of `github.com/budimanlai/go-pkg`. Import it as:
+This package is part of `github.com/Volta-Global/go-pkg`. Import it as:
 
 ```go
-import "github.com/budimanlai/go-pkg/base"
+import "github.com/Volta-Global/go-pkg/base"
 ```
 
 ### Dependencies
@@ -131,7 +131,7 @@ type UpdateUserRequest struct {
 package repository
 
 import (
-    "github.com/budimanlai/go-pkg/base"
+    "github.com/Volta-Global/go-pkg/base"
     "github.com/redis/go-redis/v9"
     "gorm.io/gorm"
     "yourapp/domain"
@@ -170,7 +170,7 @@ package usecase
 import (
     "context"
     "errors"
-    "github.com/budimanlai/go-pkg/base"
+    "github.com/Volta-Global/go-pkg/base"
     "gorm.io/gorm"
     "yourapp/domain"
     "yourapp/repository"
@@ -216,7 +216,7 @@ func (s *userUsecaseImpl) FindByEmail(ctx context.Context, email string) (*domai
 package handler
 
 import (
-    "github.com/budimanlai/go-pkg/base"
+    "github.com/Volta-Global/go-pkg/base"
     "yourapp/domain"
     "yourapp/usecase"
 )

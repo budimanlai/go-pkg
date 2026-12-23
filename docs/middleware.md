@@ -25,7 +25,7 @@ The middleware package supports various authentication methods:
 ## Installation
 
 ```bash
-go get github.com/budimanlai/go-pkg/middleware/auth
+go get github.com/Volta-Global/go-pkg/middleware/auth
 go get github.com/gofiber/fiber/v2
 go get github.com/golang-jwt/jwt/v5
 go get gorm.io/gorm
@@ -36,7 +36,7 @@ go get gorm.io/gorm
 ### JWT Authentication
 
 ```go
-import "github.com/budimanlai/go-pkg/middleware/auth"
+import "github.com/Volta-Global/go-pkg/middleware/auth"
 
 jwtAuth := auth.NewJWTAuth(auth.JWTConfig{
     SecretKey: "your-secret-key",
@@ -403,7 +403,7 @@ import (
     "log"
     "time"
     
-    "github.com/budimanlai/go-pkg/middleware/auth"
+    "github.com/Volta-Global/go-pkg/middleware/auth"
     "github.com/gofiber/fiber/v2"
     "github.com/golang-jwt/jwt/v5"
     "gorm.io/driver/mysql"

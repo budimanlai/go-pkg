@@ -8,8 +8,8 @@ Before using i18n responses, you must configure the i18n manager:
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/i18n"
-    "github.com/budimanlai/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/response"
 )
 
 // Initialize i18n manager
@@ -319,8 +319,8 @@ func ValidationErrorI18n(c *fiber.Ctx, err error) error
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/validator"
-    "github.com/budimanlai/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/Volta-Global/go-pkg/response"
 )
 
 type User struct {

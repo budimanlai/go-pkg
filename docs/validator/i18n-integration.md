@@ -12,8 +12,8 @@ The validator package integrates with the i18n package to provide automatic tran
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/i18n"
-    "github.com/budimanlai/go-pkg/validator"
+    "github.com/Volta-Global/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/validator"
 )
 
 func main() {
@@ -236,9 +236,9 @@ app.Post("/users", func(c *fiber.Ctx) error {
 package main
 
 import (
-    "github.com/budimanlai/go-pkg/i18n"
-    "github.com/budimanlai/go-pkg/response"
-    "github.com/budimanlai/go-pkg/validator"
+    "github.com/Volta-Global/go-pkg/i18n"
+    "github.com/Volta-Global/go-pkg/response"
+    "github.com/Volta-Global/go-pkg/validator"
     "github.com/gofiber/fiber/v2"
     "log"
 )

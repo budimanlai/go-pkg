@@ -16,7 +16,7 @@ The storage package provides an abstraction layer for file storage operations wi
 ## Installation
 
 ```bash
-go get github.com/budimanlai/go-pkg/storage
+go get github.com/Volta-Global/go-pkg/storage
 go get github.com/aws/aws-sdk-go-v2/service/s3
 ```
 
@@ -45,7 +45,7 @@ import (
     "context"
     "os"
     
-    "github.com/budimanlai/go-pkg/storage"
+    "github.com/Volta-Global/go-pkg/storage"
 )
 
 func main() {
@@ -138,7 +138,7 @@ import (
     "context"
     "os"
     
-    "github.com/budimanlai/go-pkg/storage"
+    "github.com/Volta-Global/go-pkg/storage"
 )
 
 func main() {
@@ -250,7 +250,7 @@ url, err := s3Storage.Put(context.Background(), "images/photo.jpg", file, &stora
 package main
 
 import (
-    "github.com/budimanlai/go-pkg/storage"
+    "github.com/Volta-Global/go-pkg/storage"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -394,7 +394,7 @@ import (
     "io"
     "os"
     
-    "github.com/budimanlai/go-pkg/storage"
+    "github.com/Volta-Global/go-pkg/storage"
 )
 
 type StorageService struct {

@@ -12,10 +12,10 @@ The `types` package provides custom time types for consistent UTC time handling 
 
 ## Installation
 
-This package is part of `github.com/budimanlai/go-pkg`. Import it as:
+This package is part of `github.com/Volta-Global/go-pkg`. Import it as:
 
 ```go
-import "github.com/budimanlai/go-pkg/types"
+import "github.com/Volta-Global/go-pkg/types"
 ```
 
 ## UTCTime
@@ -134,7 +134,7 @@ import (
     "encoding/json"
     "fmt"
     "time"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 type Event struct {
@@ -164,7 +164,7 @@ func main() {
 ```go
 import (
     "gorm.io/gorm"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 type User struct {
@@ -194,7 +194,7 @@ func createUser(db *gorm.DB) {
 ```go
 import (
     "github.com/gofiber/fiber/v2"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 type OrderResponse struct {
@@ -225,7 +225,7 @@ app.Get("/orders/:id", func(c *fiber.Ctx) error {
 ```go
 import (
     "encoding/json"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 type Task struct {
@@ -261,7 +261,7 @@ func example() {
 ```go
 import (
     "time"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 func timezoneExample() {
@@ -293,7 +293,7 @@ func timezoneExample() {
 ```go
 import (
     "time"
-    "github.com/budimanlai/go-pkg/types"
+    "github.com/Volta-Global/go-pkg/types"
 )
 
 func compareAndManipulate() {

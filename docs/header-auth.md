@@ -14,7 +14,7 @@ Middleware for authentication using `X-API-Key` header or custom header name.
 ## Installation
 
 ```go
-import "github.com/budimanlai/go-pkg/middleware/auth"
+import "github.com/Volta-Global/go-pkg/middleware/auth"
 ```
 
 ## Usage
@@ -25,7 +25,7 @@ import "github.com/budimanlai/go-pkg/middleware/auth"
 package main
 
 import (
-    "github.com/budimanlai/go-pkg/middleware/auth"
+    "github.com/Volta-Global/go-pkg/middleware/auth"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -129,7 +129,7 @@ headerAuth := auth.NewHeaderAuth(auth.HeaderAuthConfig{
 
 ```go
 import (
-    "github.com/budimanlai/go-pkg/middleware/auth"
+    "github.com/Volta-Global/go-pkg/middleware/auth"
     "gorm.io/gorm"
 )
 
@@ -218,7 +218,7 @@ package main
 import (
     "log"
     
-    "github.com/budimanlai/go-pkg/middleware/auth"
+    "github.com/Volta-Global/go-pkg/middleware/auth"
     "github.com/gofiber/fiber/v2"
     "gorm.io/driver/mysql"
     "gorm.io/gorm"

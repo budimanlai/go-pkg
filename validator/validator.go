@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/budimanlai/go-pkg/i18n"
+	"github.com/Volta-Global/go-pkg/i18n"
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 	"golang.org/x/text/cases"
