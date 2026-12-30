@@ -243,10 +243,10 @@ exists := dbProvider.IsExists("new-api-key")
 // Get auth key (password)
 authKey, err := dbProvider.GetValue("username")
 
-// Deactivate key (soft delete)
+// Deactivate key (soft delete: status = 'inactive', the key stops working)
 dbProvider.Remove("new-api-key")
 
-// Delete all inactive keys
+// Deactivate all keys (soft delete; no key is accepted afterwards)
 dbProvider.RemoveAll()
 
 // Replace key
