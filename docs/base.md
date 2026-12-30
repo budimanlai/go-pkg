@@ -679,13 +679,20 @@ Consistency rules (since v3.0.4):
   empty slices/maps stay distinct, so `Update` after a cache hit never writes
   NULL or drops data. Only exported fields are cached; `msgpack:"-"` excludes a
   field. If an entity cannot be encoded it is not cached and a warning is logged.
+  A cached entity must not contain types whose fields are all unexported unless
+  they implement a marshaler (`encoding.BinaryMarshaler`/`BinaryUnmarshaler` or
+  msgpack's `CustomEncoder`/`CustomDecoder`): such values are silently cached as
+  empty. `time.Time`, `gorm.DeletedAt` and `types.UTCTime` are supported.
 - The cache is populated synchronously and only if no write invalidated the key
   while the row was being read, so a concurrent reader cannot put an old copy
   back after an update.
 - Inside a transaction (`WithTransaction` / `InjectTx`) `FindByID` bypasses the
   cache entirely. Writes inside `WithTransaction` invalidate immediately and
-  again after commit. (With a transaction injected manually via `InjectTx` only
-  the immediate invalidation is possible.)
+  again after commit; if the immediate invalidation fails (Redis down) it is
+  only logged, so the transaction is not rolled back. (With a transaction
+  injected manually via `InjectTx` only the immediate invalidation is possible;
+  its failure is returned as a plain error, not `ErrCacheInvalidation`, because
+  nothing is committed yet.)
 - `base.WithoutCache(ctx)` forces `FindByID` to read from the database; use it
   for read-modify-write code. `BaseHandler.Update` already does.
 - If invalidation fails after a successful database write, the method returns

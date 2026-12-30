@@ -12,6 +12,7 @@ import (
 //   - Always marshals to UTC with 'Z' suffix (e.g., "2025-10-15T04:56:56Z")
 //   - Automatically converts from any timezone to UTC during marshaling
 //   - Implements json.Marshaler and json.Unmarshaler interfaces
+//   - Implements encoding.BinaryMarshaler / BinaryUnmarshaler (gob, MessagePack)
 //   - Provides String() method for readable output
 //
 // Use cases:
@@ -91,6 +92,24 @@ func (t *UTCTime) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*t = UTCTime(parsedTime)
+	return nil
+}
+
+// MarshalBinary implements encoding.BinaryMarshaler by delegating to
+// time.Time. Binary codecs such as gob and MessagePack (used by the base
+// package's Redis cache) cannot see UTCTime's unexported fields; without this
+// method they silently store an empty value.
+func (t UTCTime) MarshalBinary() ([]byte, error) {
+	return time.Time(t).MarshalBinary()
+}
+
+// UnmarshalBinary implements encoding.BinaryUnmarshaler (see MarshalBinary).
+func (t *UTCTime) UnmarshalBinary(data []byte) error {
+	var tt time.Time
+	if err := tt.UnmarshalBinary(data); err != nil {
+		return err
+	}
+	*t = UTCTime(tt)
 	return nil
 }
 
