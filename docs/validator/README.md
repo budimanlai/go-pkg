@@ -41,7 +41,7 @@ Methods:
 ## Installation
 
 ```bash
-go get github.com/Volta-Global/go-pkg/validator
+go get github.com/budimanlai/go-pkg/validator
 ```
 
 ## Quick Start
@@ -50,7 +50,7 @@ go get github.com/Volta-Global/go-pkg/validator
 
 ```go
 import (
-    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/validator"
     "fmt"
 )
 
@@ -84,9 +84,9 @@ func main() {
 
 ```go
 import (
-    "github.com/Volta-Global/go-pkg/i18n"
-    "github.com/Volta-Global/go-pkg/validator"
-    "github.com/Volta-Global/go-pkg/response"
+    "github.com/budimanlai/go-pkg/i18n"
+    "github.com/budimanlai/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 
@@ -203,7 +203,7 @@ When using with `response.ValidationErrorI18n()`:
 
 - Go 1.18 or higher
 - github.com/go-playground/validator/v10
-- github.com/Volta-Global/go-pkg/i18n (for i18n features)
+- github.com/budimanlai/go-pkg/i18n (for i18n features)
 - github.com/gofiber/fiber/v2 (for Fiber integration)
 
 ## Related Packages

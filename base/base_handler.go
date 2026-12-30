@@ -4,8 +4,8 @@ import (
 	"errors"
 	"strconv"
 
-	response "github.com/Volta-Global/go-pkg/v3/response"
-	"github.com/Volta-Global/go-pkg/v3/validator"
+	response "github.com/budimanlai/go-pkg/v3/response"
+	"github.com/budimanlai/go-pkg/v3/validator"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/log"
 	"github.com/jinzhu/copier"

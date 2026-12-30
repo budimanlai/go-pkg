@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	pkg_i18n "github.com/Volta-Global/go-pkg/v3/i18n"
+	pkg_i18n "github.com/budimanlai/go-pkg/v3/i18n"
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/text/language"
 )

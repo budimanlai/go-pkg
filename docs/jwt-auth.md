@@ -16,7 +16,7 @@ Middleware for authentication using JSON Web Tokens (JWT). Supports token extrac
 ## Installation
 
 ```go
-import "github.com/Volta-Global/go-pkg/middleware/auth"
+import "github.com/budimanlai/go-pkg/middleware/auth"
 ```
 
 ```bash
@@ -33,7 +33,7 @@ package main
 import (
     "time"
     
-    "github.com/Volta-Global/go-pkg/middleware/auth"
+    "github.com/budimanlai/go-pkg/middleware/auth"
     "github.com/gofiber/fiber/v2"
     "github.com/golang-jwt/jwt/v5"
 )
@@ -257,7 +257,7 @@ import (
     "log"
     "time"
     
-    "github.com/Volta-Global/go-pkg/middleware/auth"
+    "github.com/budimanlai/go-pkg/middleware/auth"
     "github.com/gofiber/fiber/v2"
     "github.com/golang-jwt/jwt/v5"
 )

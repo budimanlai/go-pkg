@@ -31,7 +31,7 @@ func HashPassword(password string) string
 
 **Example:**
 ```go
-import "github.com/Volta-Global/go-pkg/security"
+import "github.com/budimanlai/go-pkg/security"
 
 password := "mySecurePassword123"
 hash := security.HashPassword(password)
@@ -65,7 +65,7 @@ func CheckPasswordHash(password, hash string) (bool, error)
 
 **Example:**
 ```go
-import "github.com/Volta-Global/go-pkg/security"
+import "github.com/budimanlai/go-pkg/security"
 
 password := "mySecurePassword123"
 hash := security.HashPassword(password)

@@ -37,8 +37,8 @@ Configure the error handler when creating your Fiber application:
 
 ```go
 import (
-    "github.com/Volta-Global/go-pkg/i18n"
-    "github.com/Volta-Global/go-pkg/response"
+    "github.com/budimanlai/go-pkg/i18n"
+    "github.com/budimanlai/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 

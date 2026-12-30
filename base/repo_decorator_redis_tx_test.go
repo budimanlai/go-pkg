@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Volta-Global/go-pkg/v3/types"
+	"github.com/budimanlai/go-pkg/v3/types"
 	"gorm.io/gorm"
 )
 
