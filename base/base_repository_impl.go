@@ -6,7 +6,6 @@ import (
 	"math"
 	"reflect"
 	"strconv"
-	"strings"
 
 	"github.com/jinzhu/copier"
 	"gorm.io/gorm"
@@ -15,7 +14,7 @@ import (
 
 // ErrInvalidID is returned by FindByID, Delete and ForceDelete when the id
 // cannot be a primary key value: nil, an empty string, or a string that is
-// not a number while the primary key is an integer column.
+// not a number (spaces included) while the primary key is an integer column.
 var ErrInvalidID = errors.New("base: invalid id")
 
 // Implementasi Struct
@@ -70,11 +69,11 @@ func (r *BaseRepositoryImpl[E, M]) primaryKeyCondition(db *gorm.DB, id any) (cla
 
 	value := id
 	if s, ok := id.(string); ok {
-		s = strings.TrimSpace(s)
+		// Not trimmed: string keys are matched exactly. Integer keys with
+		// surrounding spaces fail to parse below and are rejected.
 		if s == "" {
 			return nil, ErrInvalidID
 		}
-		value = s
 
 		stmt := &gorm.Statement{DB: db}
 		if err := stmt.Parse(new(M)); err != nil {

@@ -1,15 +1,15 @@
 package base
 
 import (
-	"bytes"
 	"context"
-	"encoding/gob"
 	"errors"
 	"fmt"
 	"reflect"
 	"time"
 
+	"github.com/gofiber/fiber/v3/log"
 	"github.com/redis/go-redis/v9"
+	"github.com/vmihailenco/msgpack/v5"
 	"gorm.io/gorm"
 )
 
@@ -57,11 +57,15 @@ type cachedRepository[E any, M any] struct {
 	ttl  time.Duration
 }
 
+// cacheKeyPrefix carries the serialisation format version. Bump it whenever
+// the encoding changes so that entries in the old format are never decoded
+// (v1: JSON, v2: gob, v3: MessagePack).
+const cacheKeyPrefix = "cache:entity:v3:"
+
 // getKey returns the data key. The {...} hash tag keeps the data key and its
-// version key in the same Redis Cluster slot. "v2" marks the gob format
-// (entries written as JSON by older versions are simply ignored).
+// version key in the same Redis Cluster slot.
 func (r *cachedRepository[E, M]) getKey(id any) string {
-	return fmt.Sprintf("cache:entity:v2:{%T:%v}", *new(E), id)
+	return fmt.Sprintf("%s{%T:%v}", cacheKeyPrefix, *new(E), id)
 }
 
 // getVersionKey returns the key holding the invalidation counter for id.
@@ -90,20 +94,25 @@ func (r *cachedRepository[E, M]) getIDFromEntity(entity any) (any, bool) {
 	return nil, false
 }
 
-// encodeEntity serialises the entity with gob. Unlike JSON, gob ignores
-// `json:"-"` tags, so hidden fields (e.g. Password) survive a cache round
-// trip and are not wiped by a later Update.
+// encodeEntity serialises the entity with MessagePack
+// (github.com/vmihailenco/msgpack/v5). The round trip must give back exactly
+// the entity that was read from the database, because BaseHandler-style code
+// writes it back with Save:
+//   - JSON is unsuitable: fields tagged `json:"-"` (e.g. Password) are lost.
+//   - gob is unsuitable: it drops pointers to zero values (*int(0), *string(""),
+//     *bool(false)) and turns empty slices into nil, so Save writes NULL.
+//   - msgpack only honours `msgpack` struct tags (json tags are ignored), and
+//     encodes nil and pointer-to-zero, nil and empty slice/map distinctly.
+//
+// Only exported fields are stored; time.Time values come back as the same
+// instant (in the local time zone).
 func encodeEntity[E any](entity *E) ([]byte, error) {
-	var buf bytes.Buffer
-	if err := gob.NewEncoder(&buf).Encode(entity); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return msgpack.Marshal(entity)
 }
 
 func decodeEntity[E any](data []byte) (*E, error) {
 	var entity E
-	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&entity); err != nil {
+	if err := msgpack.Unmarshal(data, &entity); err != nil {
 		return nil, err
 	}
 	return &entity, nil
@@ -192,9 +201,12 @@ func (r *cachedRepository[E, M]) FindByID(ctx context.Context, id any, scopes ..
 	//    only if no write invalidated the key in the meantime. Cache errors
 	//    are not fatal: the data came from the database.
 	if entity != nil && verErr == nil {
-		if data, err := encodeEntity(entity); err == nil {
-			_ = setIfVersionScript.Run(ctx, r.rdb, []string{key, verKey},
-				version, data, r.ttl.Milliseconds()).Err()
+		data, err := encodeEntity(entity)
+		if err != nil {
+			log.Warnf("base: cache: cannot encode %T (id %v), not cached: %v", *new(E), id, err)
+		} else if err := setIfVersionScript.Run(ctx, r.rdb, []string{key, verKey},
+			version, data, r.ttl.Milliseconds()).Err(); err != nil {
+			log.Warnf("base: cache: cannot store %s: %v", key, err)
 		}
 	}
 

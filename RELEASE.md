@@ -7,8 +7,16 @@ Security fixes from audit review-2612300829 (Critical + High findings).
   or non-numeric ids when the primary key is an integer; BaseHandler answers 404.
   String primary keys (UUID) now work with FindByID/Delete/ForceDelete.
 - base (Redis cache): Update after a cache hit no longer blanks fields tagged
-  json:"-" (e.g. Password). Entries are gob-encoded; the cache key prefix changed
-  to cache:entity:v2:{Type:id}, old JSON entries are ignored and expire.
+  json:"-" (e.g. Password) nor turns *int(0) / *string("") / *bool(false) or
+  empty slices into NULL. Entries are MessagePack-encoded
+  (github.com/vmihailenco/msgpack/v5, which ignores json tags and keeps nil and
+  zero values distinct); the cache key prefix changed to cache:entity:v3:{Type:id}.
+  Encode/store failures are logged.
+- base (Redis cache), rolling deploy: old and new instances use different keys.
+  Old instances keep reading and writing the old keys (cache:entity:<Type>:<id>)
+  until they are replaced, and do not see invalidations made by new instances,
+  so they may serve stale data for up to the TTL (10 min). Old entries expire by
+  TTL; no manual cleanup is needed.
 - base (Redis cache): no caching inside transactions (no rolled-back data), cache
   is written synchronously (no data race) and only when no concurrent write has
   invalidated the key; writes inside WithTransaction invalidate again after commit;
@@ -18,6 +26,9 @@ Security fixes from audit review-2612300829 (Critical + High findings).
   (Update, UpdateFields, Delete, Restore, ForceDelete, DeleteBatch) and
   WithTransaction now return an error wrapping ErrCacheInvalidation when the
   database write succeeded but Redis could not be invalidated (previously ignored).
+  BaseHandler Update/Delete log this error and still answer success.
+- base: string primary keys are matched exactly (no trimming); only an empty id
+  is rejected. Integer keys with surrounding spaces return ErrInvalidID.
 - i18n: I18nManager is safe for concurrent use (Localizer map guarded by a lock;
   concurrent first use used to crash with "concurrent map writes"). The language
   chosen by I18nMiddleware no longer aliases Fiber's reused request buffer.
@@ -35,7 +46,8 @@ Security fixes from audit review-2612300829 (Critical + High findings).
   RemoveAll deactivates all keys; both previously did nothing and returned nil.
 - tests: NormalizePhoneNumber tests and docs aligned with the current behaviour
   (only a leading 08 becomes 628); GenerateTrxID uniqueness test no longer flaky.
-- deps: github.com/alicebob/miniredis/v2 added (used by tests only).
+- deps: github.com/vmihailenco/msgpack/v5 added (cache serialisation);
+  github.com/alicebob/miniredis/v2 added (used by tests only).
 
 v3.0.2
 - storage: auto-detect MIME type on S3 uploads instead of hardcoding "image/png"

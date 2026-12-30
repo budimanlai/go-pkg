@@ -7,6 +7,7 @@ import (
 	response "github.com/Volta-Global/go-pkg/v3/response"
 	"github.com/Volta-Global/go-pkg/v3/validator"
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/log"
 	"github.com/jinzhu/copier"
 )
 
@@ -113,7 +114,9 @@ func (h *BaseHandler[E, C, U]) Update(c fiber.Ctx) error {
 
 	// 3. Save Update
 	if err := h.Service.Update(c.Context(), existing); err != nil {
-		return response.ErrorI18n(c, fiber.StatusInternalServerError, err.Error(), nil)
+		if !logCacheInvalidationFailure(err, "update", id) {
+			return response.ErrorI18n(c, fiber.StatusInternalServerError, err.Error(), nil)
+		}
 	}
 
 	return response.SuccessI18n(c, "app.success", existing)
@@ -127,8 +130,22 @@ func (h *BaseHandler[E, C, U]) Delete(c fiber.Ctx) error {
 		if errors.Is(err, ErrInvalidID) {
 			return response.ErrorI18n(c, fiber.StatusNotFound, "app.error.not_found", nil)
 		}
-		return response.ErrorI18n(c, fiber.StatusInternalServerError, err.Error(), nil)
+		if !logCacheInvalidationFailure(err, "delete", id) {
+			return response.ErrorI18n(c, fiber.StatusInternalServerError, err.Error(), nil)
+		}
 	}
 
 	return response.SuccessI18n(c, "app.success", fiber.Map{"deleted": true})
+}
+
+// logCacheInvalidationFailure reports whether err only means that the
+// database write succeeded but the Redis entry could not be invalidated.
+// In that case the error is logged and the request is still a success: the
+// data is stored, and the Redis error text must not reach the client.
+func logCacheInvalidationFailure(err error, op string, id string) bool {
+	if !errors.Is(err, ErrCacheInvalidation) {
+		return false
+	}
+	log.Errorf("base: %s id=%q stored, but cache invalidation failed (stale value may be served until TTL): %v", op, id, err)
+	return true
 }

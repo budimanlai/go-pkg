@@ -668,14 +668,17 @@ Redis caching is applied automatically by the factory when `EnableCache: true`.
 | `Restore(id)` | — | Yes |
 | `ForceDelete(id)` | — | Yes |
 
-Cache key format: `cache:entity:v2:{<TypeName>:<id>}` (data, gob-encoded) and
-`cache:entity:v2:{<TypeName>:<id>}:ver` (invalidation counter).
+Cache key format: `cache:entity:v3:{<TypeName>:<id>}` (data, MessagePack) and
+`cache:entity:v3:{<TypeName>:<id>}:ver` (invalidation counter).
 
 Consistency rules (since v3.0.4):
 
-- Entities are stored with `encoding/gob`, so fields tagged `json:"-"` (e.g.
-  `Password`) are kept on a cache hit. Entity types must be gob-encodable;
-  if encoding fails the entity is simply not cached.
+- Entities are stored with MessagePack (`github.com/vmihailenco/msgpack/v5`),
+  which ignores `json` tags: fields tagged `json:"-"` (e.g. `Password`) are kept,
+  and nil vs pointer-to-zero (`*int` 0, `*string` "", `*bool` false) and nil vs
+  empty slices/maps stay distinct, so `Update` after a cache hit never writes
+  NULL or drops data. Only exported fields are cached; `msgpack:"-"` excludes a
+  field. If an entity cannot be encoded it is not cached and a warning is logged.
 - The cache is populated synchronously and only if no write invalidated the key
   while the row was being read, so a concurrent reader cannot put an old copy
   back after an update.
@@ -687,7 +690,8 @@ Consistency rules (since v3.0.4):
   for read-modify-write code. `BaseHandler.Update` already does.
 - If invalidation fails after a successful database write, the method returns
   an error wrapping `base.ErrCacheInvalidation` (the data is stored; the old
-  value may stay cached until the TTL expires).
+  value may stay cached until the TTL expires). `BaseHandler` logs it and still
+  answers success.
 
 ---
 
