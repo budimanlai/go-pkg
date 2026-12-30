@@ -1,3 +1,42 @@
+v3.0.4 (unreleased)
+Security fixes from audit review-2612300829 (Critical + High findings).
+- base: SQL injection via the :id route parameter fixed. FindByID, Delete and
+  ForceDelete bind the id as a parameter on the primary key instead of passing it
+  to GORM as an inline condition (a non-numeric string was executed as raw SQL,
+  e.g. DELETE /u/1=1 emptied the table). New ErrInvalidID: returned for nil, empty
+  or non-numeric ids when the primary key is an integer; BaseHandler answers 404.
+  String primary keys (UUID) now work with FindByID/Delete/ForceDelete.
+- base (Redis cache): Update after a cache hit no longer blanks fields tagged
+  json:"-" (e.g. Password). Entries are gob-encoded; the cache key prefix changed
+  to cache:entity:v2:{Type:id}, old JSON entries are ignored and expire.
+- base (Redis cache): no caching inside transactions (no rolled-back data), cache
+  is written synchronously (no data race) and only when no concurrent write has
+  invalidated the key; writes inside WithTransaction invalidate again after commit;
+  DeleteBatch invalidates synchronously.
+- base: new WithoutCache(ctx); BaseHandler.Update uses it for its read-modify-write.
+- base: new ErrCacheInvalidation. Behaviour change: cached-repository writes
+  (Update, UpdateFields, Delete, Restore, ForceDelete, DeleteBatch) and
+  WithTransaction now return an error wrapping ErrCacheInvalidation when the
+  database write succeeded but Redis could not be invalidated (previously ignored).
+- i18n: I18nManager is safe for concurrent use (Localizer map guarded by a lock;
+  concurrent first use used to crash with "concurrent map writes"). The language
+  chosen by I18nMiddleware no longer aliases Fiber's reused request buffer.
+- helpers: GenerateRandomString and GenerateRandomNumberString use crypto/rand
+  (were math/rand seeded with the current time). Signature, length and charset
+  unchanged.
+- auth: JWT middleware no longer deadlocks while SetSecretKey rotates the secret;
+  SuccessHandler is read under the lock.
+- auth: empty JWT secret rejected. Behaviour change: NewJWTAuth panics with
+  ErrJWTEmptySecret when SecretKey is empty/whitespace; SetSecretKey now returns
+  error (ErrJWTEmptySecret, current key kept) - source compatible for plain calls,
+  breaks code that stores the method as func(string); tokens are never accepted
+  and GenerateToken fails when the secret is empty.
+- auth: DbKeyProvider.Remove deactivates the key (status = 'inactive') and
+  RemoveAll deactivates all keys; both previously did nothing and returned nil.
+- tests: NormalizePhoneNumber tests and docs aligned with the current behaviour
+  (only a leading 08 becomes 628); GenerateTrxID uniqueness test no longer flaky.
+- deps: github.com/alicebob/miniredis/v2 added (used by tests only).
+
 v3.0.2
 - storage: auto-detect MIME type on S3 uploads instead of hardcoding "image/png"
 - storage: S3Config.PublicURL and PrivateURL removed; GetURL and GetSignedURL now build URLs from EndpointURL (breaking change)
