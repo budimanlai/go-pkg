@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/log"
@@ -40,12 +42,18 @@ type I18nConfig struct {
 //
 // Fields:
 //   - Bundle: The i18n bundle containing all loaded message files
-//   - Localizer: Map of language codes to their respective localizer instances
+//   - Localizer: Map of language codes to their respective localizer instances.
+//     It is filled lazily and guarded by an internal lock; do not read or write it
+//     directly while translations may run concurrently.
 //   - DefaultLanguage: The default language code as string
+//
+// An I18nManager is safe for concurrent use by multiple goroutines.
 type I18nManager struct {
 	Bundle          *i18n.Bundle
 	Localizer       map[string]*i18n.Localizer
 	DefaultLanguage string
+
+	mu sync.RWMutex // guards Localizer
 }
 
 // NewI18nManagerWithFiber creates a new I18nManager and automatically registers
@@ -164,13 +172,7 @@ func NewI18nManager(config I18nConfig) (*I18nManager, error) {
 //	    },
 //	})
 func (m *I18nManager) TranslateWithConfig(lang string, c *i18n.LocalizeConfig) string {
-	localizer, ok := m.Localizer[lang]
-	if !ok {
-		// Fallback to default language if specific language not found
-		m.Localizer[lang] = i18n.NewLocalizer(m.Bundle, lang)
-		localizer = m.Localizer[lang]
-	}
-	localized, err := localizer.Localize(c)
+	localized, err := m.getLocalizer(lang).Localize(c)
 	if err != nil {
 		if m.DefaultLanguage != lang {
 			// pakai bahasa default
@@ -187,6 +189,32 @@ func (m *I18nManager) TranslateWithConfig(lang string, c *i18n.LocalizeConfig) s
 		}
 	}
 	return localized
+}
+
+// getLocalizer returns the cached localizer for lang, creating it on first use.
+// Safe for concurrent use.
+func (m *I18nManager) getLocalizer(lang string) *i18n.Localizer {
+	m.mu.RLock()
+	localizer, ok := m.Localizer[lang]
+	m.mu.RUnlock()
+	if ok {
+		return localizer
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Localizer == nil {
+		m.Localizer = make(map[string]*i18n.Localizer)
+	}
+	if localizer, ok = m.Localizer[lang]; ok {
+		return localizer
+	}
+	// The key outlives the call: copy it so it never aliases a caller buffer
+	// (e.g. a string taken from a pooled Fiber request).
+	key := strings.Clone(lang)
+	localizer = i18n.NewLocalizer(m.Bundle, key)
+	m.Localizer[key] = localizer
+	return localizer
 }
 
 // Translate is a convenience method for translating messages with optional template data.
