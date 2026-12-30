@@ -118,10 +118,10 @@ func decodeEntity[E any](data []byte) (*E, error) {
 	return &entity, nil
 }
 
-// invalidate bumps the version keys (so in-flight readers cannot store an
+// invalidateRaw bumps the version keys (so in-flight readers cannot store an
 // older copy) and then deletes the data keys. Version first, then delete:
 // the other order lets a reader store stale data between the two commands.
-func (r *cachedRepository[E, M]) invalidate(ctx context.Context, ids ...any) error {
+func (r *cachedRepository[E, M]) invalidateRaw(ctx context.Context, ids ...any) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -140,7 +140,13 @@ func (r *cachedRepository[E, M]) invalidate(ctx context.Context, ids ...any) err
 		}
 		return nil
 	})
-	if err != nil {
+	return err
+}
+
+// invalidate is invalidateRaw with the error wrapped in ErrCacheInvalidation
+// (use only where the database write is already durable).
+func (r *cachedRepository[E, M]) invalidate(ctx context.Context, ids ...any) error {
+	if err := r.invalidateRaw(ctx, ids...); err != nil {
 		return fmt.Errorf("%w: %w", ErrCacheInvalidation, err)
 	}
 	return nil
@@ -150,16 +156,30 @@ func (r *cachedRepository[E, M]) invalidate(ctx context.Context, ids ...any) err
 // WithTransaction, once more after the transaction commits. Without the
 // second step a reader outside the transaction could cache the old committed
 // row between the write and the commit.
+//
+// Inside WithTransaction a failure of the immediate invalidation is only
+// logged: returning it would roll the transaction back (and ErrCacheInvalidation
+// would wrongly claim the data is stored); the after-commit invalidation
+// covers the cache. With a transaction injected manually (InjectTx, no
+// after-commit hook) the failure is returned, but not as ErrCacheInvalidation,
+// because nothing has been committed yet.
 func (r *cachedRepository[E, M]) invalidateAfterWrite(ctx context.Context, ids ...any) error {
-	if err := r.invalidate(ctx, ids...); err != nil {
-		return err
+	if ExtractTx(ctx) == nil {
+		return r.invalidate(ctx, ids...)
 	}
-	if ExtractTx(ctx) != nil {
-		registerAfterCommit(ctx, func() error {
-			return r.invalidate(ctx, ids...)
-		})
+
+	hooked := registerAfterCommit(ctx, func() error {
+		return r.invalidate(ctx, ids...)
+	})
+	err := r.invalidateRaw(ctx, ids...)
+	if err == nil {
+		return nil
 	}
-	return nil
+	if hooked {
+		log.Warnf("base: cache: invalidation inside transaction failed, retrying after commit: %v", err)
+		return nil
+	}
+	return fmt.Errorf("base: cache invalidation failed inside a transaction without after-commit hook (data not committed yet): %w", err)
 }
 
 func (r *cachedRepository[E, M]) GetDB(ctx context.Context) *gorm.DB {

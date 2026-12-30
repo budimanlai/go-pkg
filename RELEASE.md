@@ -27,6 +27,14 @@ Security fixes from audit review-2612300829 (Critical + High findings).
   WithTransaction now return an error wrapping ErrCacheInvalidation when the
   database write succeeded but Redis could not be invalidated (previously ignored).
   BaseHandler Update/Delete log this error and still answer success.
+  Inside WithTransaction a failed immediate invalidation (Redis down) is only
+  logged and retried after commit, so Redis outages no longer roll back
+  transactions; only the after-commit failure is returned (data committed).
+  With a manual InjectTx transaction the failure is returned as a plain error
+  (not ErrCacheInvalidation), since nothing is committed yet.
+- types: UTCTime implements encoding.BinaryMarshaler/BinaryUnmarshaler, so it
+  survives binary codecs (gob, the MessagePack Redis cache). Before, a cache hit
+  returned 0001-01-01 and a following Update wrote it to the database.
 - base: string primary keys are matched exactly (no trimming); only an empty id
   is rejected. Integer keys with surrounding spaces return ErrInvalidID.
 - i18n: I18nManager is safe for concurrent use (Localizer map guarded by a lock;
