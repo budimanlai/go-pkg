@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinzhu/copier"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Implementasi Struct
@@ -76,7 +77,7 @@ func (r *BaseRepositoryImpl[E, M]) FindByID(ctx context.Context, id any, scopes 
 	}
 
 	// 3. Eksekusi
-	err := db.First(&model, id).Error
+	err := db.Where(clause.Eq{Column: clause.PrimaryColumn, Value: id}).First(&model).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -106,7 +107,7 @@ func (r *BaseRepositoryImpl[E, M]) Update(ctx context.Context, entity *E) error 
 
 func (r *BaseRepositoryImpl[E, M]) Delete(ctx context.Context, id any) error {
 	var model M
-	return r.GetDB(ctx).Delete(&model, id).Error
+	return r.GetDB(ctx).Where(clause.Eq{Column: clause.PrimaryColumn, Value: id}).Delete(&model).Error
 }
 
 // 5. LIST with Pagination
@@ -174,7 +175,7 @@ func (r *BaseRepositoryImpl[E, M]) Restore(ctx context.Context, id any) error {
 
 func (r *BaseRepositoryImpl[E, M]) ForceDelete(ctx context.Context, id any) error {
 	var models M
-	return r.GetDB(ctx).Unscoped().Delete(&models, id).Error
+	return r.GetDB(ctx).Unscoped().Where(clause.Eq{Column: clause.PrimaryColumn, Value: id}).Delete(&models).Error
 }
 
 // FindOne: Find single entity by any condition using scopes

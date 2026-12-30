@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -370,4 +371,28 @@ func TestLocalizerCaching(t *testing.T) {
 			t.Error("Indonesian localizer should exist")
 		}
 	})
+}
+
+// Regression: map Localizer dulu ditulis tanpa lock (fatal "concurrent map writes").
+func TestTranslateWithConfig_ConcurrentRace(t *testing.T) {
+	manager, err := NewI18nManager(I18nConfig{
+		DefaultLanguage: language.English,
+		SupportedLangs:  []string{"en", "id"},
+		LocalesPath:     "../locales",
+	})
+	if err != nil {
+		t.Fatalf("Failed to create I18nManager: %v", err)
+	}
+	langs := []string{"en", "id", "fr", "de", "ja", "zh", "es", "pt"}
+	var wg sync.WaitGroup
+	for i := 0; i < 64; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 50; j++ {
+				manager.TranslateWithConfig(langs[(i+j)%len(langs)], &i18n.LocalizeConfig{MessageID: "tidak_ada"})
+			}
+		}(i)
+	}
+	wg.Wait()
 }

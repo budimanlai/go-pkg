@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/log"
@@ -46,6 +47,8 @@ type I18nManager struct {
 	Bundle          *i18n.Bundle
 	Localizer       map[string]*i18n.Localizer
 	DefaultLanguage string
+
+	mu sync.RWMutex // melindungi map Localizer dari akses konkuren
 }
 
 // NewI18nManagerWithFiber creates a new I18nManager and automatically registers
@@ -164,11 +167,17 @@ func NewI18nManager(config I18nConfig) (*I18nManager, error) {
 //	    },
 //	})
 func (m *I18nManager) TranslateWithConfig(lang string, c *i18n.LocalizeConfig) string {
+	m.mu.RLock()
 	localizer, ok := m.Localizer[lang]
+	m.mu.RUnlock()
 	if !ok {
-		// Fallback to default language if specific language not found
-		m.Localizer[lang] = i18n.NewLocalizer(m.Bundle, lang)
-		localizer = m.Localizer[lang]
+		m.mu.Lock()
+		// cek ulang: goroutine lain mungkin sudah mengisi
+		if localizer, ok = m.Localizer[lang]; !ok {
+			localizer = i18n.NewLocalizer(m.Bundle, lang)
+			m.Localizer[lang] = localizer
+		}
+		m.mu.Unlock()
 	}
 	localized, err := localizer.Localize(c)
 	if err != nil {
