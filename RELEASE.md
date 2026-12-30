@@ -1,4 +1,4 @@
-v1.0.9 (belum dirilis)
+v1.0.9
 - Security fix i18n: map Localizer di TranslateWithConfig dilindungi RWMutex (sebelumnya "concurrent map writes" / data race)
 - Security fix helpers: GenerateRandomString dan GenerateRandomNumberString memakai crypto/rand (sebelumnya math/rand yang di-seed waktu, bisa ditebak). Signature, panjang, dan charset tidak berubah
 - Security fix base: FindByID, Delete, ForceDelete tidak lagi meneruskan id sebagai potongan SQL mentah (SQL injection lewat :id)
