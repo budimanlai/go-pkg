@@ -321,6 +321,12 @@ func FindByID(ctx context.Context, id any, scopes ...func(*gorm.DB) *gorm.DB) (*
 Returns `(entity, nil)` if found, `(nil, nil)` if not found, `(nil, err)` on error.
 Results are cached automatically when no scopes are provided.
 
+`id` is always bound as a query parameter against the model's primary key
+(never interpreted as SQL). For an integer primary key a string id such as the
+`:id` route parameter is parsed as a number; `nil`, an empty string, or a
+non-numeric string returns `base.ErrInvalidID` (`Delete` and `ForceDelete` behave
+the same way).
+
 ```go
 // Simple lookup (cached)
 user, err := repo.FindByID(ctx, 1)

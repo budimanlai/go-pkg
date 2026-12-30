@@ -1,6 +1,7 @@
 package base
 
 import (
+	"errors"
 	"strconv"
 
 	response "github.com/Volta-Global/go-pkg/v3/response"
@@ -121,6 +122,9 @@ func (h *BaseHandler[E, C, U]) Delete(c fiber.Ctx) error {
 	id := c.Params("id")
 
 	if err := h.Service.Delete(c.Context(), id); err != nil {
+		if errors.Is(err, ErrInvalidID) {
+			return response.ErrorI18n(c, fiber.StatusNotFound, "app.error.not_found", nil)
+		}
 		return response.ErrorI18n(c, fiber.StatusInternalServerError, err.Error(), nil)
 	}
 
