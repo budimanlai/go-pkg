@@ -12,7 +12,8 @@ import (
 
 // JWTConfig defines the configuration for JWT middleware.
 type JWTConfig struct {
-	// SecretKey is used to sign and validate JWT tokens
+	// SecretKey is used to sign and validate JWT tokens.
+	// Required: NewJWTAuth panics if it is empty or whitespace only.
 	SecretKey string
 
 	// SigningMethod defines the signing method (default: HS256)
@@ -59,10 +60,26 @@ var (
 
 	// ErrJWTInvalid indicates that JWT token is invalid
 	ErrJWTInvalid = errors.New("invalid or expired JWT")
+
+	// ErrJWTEmptySecret indicates that the JWT secret key is empty or whitespace only.
+	ErrJWTEmptySecret = errors.New("jwt: secret key must not be empty")
 )
 
+// isEmptySecret reports whether a secret key is unusable (empty or whitespace only).
+func isEmptySecret(secret string) bool {
+	return strings.TrimSpace(secret) == ""
+}
+
 // NewJWTAuth creates a new instance of JWTAuth middleware.
+//
+// It panics with ErrJWTEmptySecret if config.SecretKey is empty or whitespace
+// only: an empty HMAC key would let anyone forge valid tokens, so a missing
+// secret (e.g. an unset environment variable) must stop start-up.
 func NewJWTAuth(config JWTConfig) *JWTAuth {
+	if isEmptySecret(config.SecretKey) {
+		panic(ErrJWTEmptySecret)
+	}
+
 	// Set defaults
 	if config.SigningMethod == "" {
 		config.SigningMethod = "HS256"
@@ -97,12 +114,18 @@ func (j *JWTAuth) Middleware() fiber.Handler {
 			})
 		}
 
-		// Parse and validate token with read lock
+		// Take one consistent snapshot of the mutable settings, then release
+		// the lock before parsing. Holding the read lock while the key
+		// func re-acquired it deadlocked against a concurrent SetSecretKey.
 		j.mu.RLock()
-		token, err := j.parseToken(tokenString)
+		secretKey := j.config.SecretKey
+		signingMethod := j.config.SigningMethod
+		successHandler := j.config.SuccessHandler
 		j.mu.RUnlock()
 
-		if err != nil || !token.Valid {
+		token, err := parseJWT(tokenString, secretKey, signingMethod)
+
+		if err != nil || token == nil || !token.Valid {
 			if j.config.ErrorHandler != nil {
 				return j.config.ErrorHandler(c, ErrJWTInvalid)
 			}
@@ -125,8 +148,8 @@ func (j *JWTAuth) Middleware() fiber.Handler {
 		c.Locals("user_token", claims["ses"])
 
 		// Call success handler if provided
-		if j.config.SuccessHandler != nil {
-			if err := j.config.SuccessHandler(c, claims); err != nil {
+		if successHandler != nil {
+			if err := successHandler(c, claims); err != nil {
 				if j.config.ErrorHandler != nil {
 					return j.config.ErrorHandler(c, err)
 				}
@@ -190,18 +213,23 @@ func (j *JWTAuth) extractToken(c fiber.Ctx) (string, error) {
 	return tokenString, nil
 }
 
-// parseToken parses and validates the JWT token
-func (j *JWTAuth) parseToken(tokenString string) (*jwt.Token, error) {
+// parseJWT parses and validates tokenString with the given key and algorithm.
+// It takes no locks. A token is never accepted when secretKey is empty.
+func parseJWT(tokenString, secretKey, signingMethod string) (*jwt.Token, error) {
+	if isEmptySecret(secretKey) {
+		return nil, ErrJWTEmptySecret
+	}
+
 	// Determine claims type
 	var claims jwt.Claims = jwt.MapClaims{}
 
 	// Parse token
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
 		// Validate signing method
-		if token.Method.Alg() != j.config.SigningMethod {
+		if token.Method.Alg() != signingMethod {
 			return nil, errors.New("unexpected signing method")
 		}
-		return []byte(j.GetSecretKey()), nil
+		return []byte(secretKey), nil
 	})
 
 	return token, err
@@ -214,11 +242,17 @@ func (j *JWTAuth) GetSecretKey() string {
 	return j.config.SecretKey
 }
 
-// SetSecretKey sets a new secret key for JWT signing dynamically
-func (j *JWTAuth) SetSecretKey(secretKey string) {
+// SetSecretKey sets a new secret key for JWT signing dynamically.
+// An empty or whitespace-only key is rejected with ErrJWTEmptySecret and the
+// current key is kept.
+func (j *JWTAuth) SetSecretKey(secretKey string) error {
+	if isEmptySecret(secretKey) {
+		return ErrJWTEmptySecret
+	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.config.SecretKey = secretKey
+	return nil
 }
 
 // GetSigningMethod returns the signing method
@@ -237,17 +271,27 @@ func (j *JWTAuth) GetContextKey() string {
 
 // GenerateToken generates a new JWT token for the given user token
 func (j *JWTAuth) GenerateToken(userToken string) (string, error) {
-	expirationTime := time.Now().Add(time.Duration(j.config.ExpirationTime))
+	j.mu.RLock()
+	secretKey := j.config.SecretKey
+	expiration := j.config.ExpirationTime
+	issuer := j.config.Issuer
+	j.mu.RUnlock()
+
+	if isEmptySecret(secretKey) {
+		return "", ErrJWTEmptySecret
+	}
+
+	expirationTime := time.Now().Add(expiration)
 
 	claims := jwt.MapClaims{
 		"ses": userToken,
 		"exp": jwt.NewNumericDate(expirationTime),
 		"iat": jwt.NewNumericDate(time.Now()),
-		"iss": j.config.Issuer,
+		"iss": issuer,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString([]byte(j.GetSecretKey()))
+	tokenString, err := token.SignedString([]byte(secretKey))
 	if err != nil {
 		return "", err
 	}

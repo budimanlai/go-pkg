@@ -55,9 +55,12 @@ func I18nMiddleware(config I18nConfig) fiber.Handler {
 //   - string: The selected language code (e.g., "en", "id", "zh")
 func extractLanguage(c fiber.Ctx, config I18nConfig) string {
 	// 1. Check query parameter
+	// Always return the element of SupportedLangs, never the string taken from
+	// the request: Fiber reuses request buffers, so a request-derived string
+	// stored in Locals (or used as a map key) could change after the request.
 	if lang := c.Query("lang"); lang != "" {
-		if isSupported(lang, config.SupportedLangs) {
-			return lang
+		if supported, ok := lookupSupported(lang, config.SupportedLangs); ok {
+			return supported
 		}
 	}
 
@@ -67,8 +70,8 @@ func extractLanguage(c fiber.Ctx, config I18nConfig) string {
 		// Parse Accept-Language header (simplified)
 		langs := parseAcceptLanguage(acceptLang)
 		for _, lang := range langs {
-			if isSupported(lang, config.SupportedLangs) {
-				return lang
+			if supported, ok := lookupSupported(lang, config.SupportedLangs); ok {
+				return supported
 			}
 		}
 	}
@@ -134,6 +137,16 @@ func isSupported(lang string, supported []string) bool {
 		}
 	}
 	return false
+}
+
+// lookupSupported returns the matching element of supported (not lang itself).
+func lookupSupported(lang string, supported []string) (string, bool) {
+	for _, supportedLang := range supported {
+		if lang == supportedLang {
+			return supportedLang, true
+		}
+	}
+	return "", false
 }
 
 // GetLanguage retrieves the language code stored in the Fiber context by I18nMiddleware.

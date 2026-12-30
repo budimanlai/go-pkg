@@ -243,10 +243,10 @@ exists := dbProvider.IsExists("new-api-key")
 // Get auth key (password)
 authKey, err := dbProvider.GetValue("username")
 
-// Deactivate key (soft delete)
+// Deactivate key (soft delete: status = 'inactive', the key stops working)
 dbProvider.Remove("new-api-key")
 
-// Delete all inactive keys
+// Deactivate all keys (soft delete; no key is accepted afterwards)
 dbProvider.RemoveAll()
 
 // Replace key
@@ -373,8 +373,10 @@ keyProvider.Add("new-api-key-789")
 // Remove compromised key
 keyProvider.Remove("compromised-key-123")
 
-// JWT secret key rotation
-jwtAuth.SetSecretKey("new-secret-key")
+// JWT secret key rotation (an empty key is rejected with auth.ErrJWTEmptySecret)
+if err := jwtAuth.SetSecretKey("new-secret-key"); err != nil {
+    log.Println(err)
+}
 ```
 
 ### Database Sync

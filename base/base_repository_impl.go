@@ -4,10 +4,18 @@ import (
 	"context"
 	"errors"
 	"math"
+	"reflect"
+	"strconv"
 
 	"github.com/jinzhu/copier"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+// ErrInvalidID is returned by FindByID, Delete and ForceDelete when the id
+// cannot be a primary key value: nil, an empty string, or a string that is
+// not a number (spaces included) while the primary key is an integer column.
+var ErrInvalidID = errors.New("base: invalid id")
 
 // Implementasi Struct
 type BaseRepositoryImpl[E any, M any] struct {
@@ -47,6 +55,55 @@ func (r *BaseRepositoryImpl[E, M]) GetDB(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx)
 }
 
+// primaryKeyCondition returns a parameterised "<primary key> = ?" condition
+// for id. The id is always sent as a bound value, never as SQL text: passing a
+// string id directly to First/Delete makes GORM treat it as a raw SQL
+// condition (SQL injection through ":id" route parameters).
+//
+// When the model's primary key is an integer column, a string id is parsed
+// as a number; anything else is rejected with ErrInvalidID.
+func (r *BaseRepositoryImpl[E, M]) primaryKeyCondition(db *gorm.DB, id any) (clause.Expression, error) {
+	if id == nil {
+		return nil, ErrInvalidID
+	}
+
+	value := id
+	if s, ok := id.(string); ok {
+		// Not trimmed: string keys are matched exactly. Integer keys with
+		// surrounding spaces fail to parse below and are rejected.
+		if s == "" {
+			return nil, ErrInvalidID
+		}
+
+		stmt := &gorm.Statement{DB: db}
+		if err := stmt.Parse(new(M)); err != nil {
+			return nil, err
+		}
+		if pf := stmt.Schema.PrioritizedPrimaryField; pf != nil {
+			kind := pf.FieldType.Kind()
+			if kind == reflect.Ptr {
+				kind = pf.FieldType.Elem().Kind()
+			}
+			switch kind {
+			case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+				n, err := strconv.ParseInt(s, 10, 64)
+				if err != nil {
+					return nil, ErrInvalidID
+				}
+				value = n
+			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+				n, err := strconv.ParseUint(s, 10, 64)
+				if err != nil {
+					return nil, ErrInvalidID
+				}
+				value = n
+			}
+		}
+	}
+
+	return clause.Eq{Column: clause.PrimaryColumn, Value: value}, nil
+}
+
 func (r *BaseRepositoryImpl[E, M]) Create(ctx context.Context, entity *E) error {
 	var model M
 	if err := copier.Copy(&model, entity); err != nil {
@@ -70,13 +127,19 @@ func (r *BaseRepositoryImpl[E, M]) FindByID(ctx context.Context, id any, scopes 
 	// 1. Ambil DB dasar
 	db := r.GetDB(ctx)
 
+	// id selalu di-bind sebagai parameter (bukan SQL mentah)
+	cond, err := r.primaryKeyCondition(db, id)
+	if err != nil {
+		return nil, err
+	}
+
 	// 2. Apply Scopes (misal: Preload("Profile"))
 	for _, scope := range scopes {
 		db = scope(db)
 	}
 
 	// 3. Eksekusi
-	err := db.First(&model, id).Error
+	err = db.Where(cond).First(&model).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -106,7 +169,12 @@ func (r *BaseRepositoryImpl[E, M]) Update(ctx context.Context, entity *E) error 
 
 func (r *BaseRepositoryImpl[E, M]) Delete(ctx context.Context, id any) error {
 	var model M
-	return r.GetDB(ctx).Delete(&model, id).Error
+	db := r.GetDB(ctx)
+	cond, err := r.primaryKeyCondition(db, id)
+	if err != nil {
+		return err
+	}
+	return db.Where(cond).Delete(&model).Error
 }
 
 // 5. LIST with Pagination
@@ -174,7 +242,12 @@ func (r *BaseRepositoryImpl[E, M]) Restore(ctx context.Context, id any) error {
 
 func (r *BaseRepositoryImpl[E, M]) ForceDelete(ctx context.Context, id any) error {
 	var models M
-	return r.GetDB(ctx).Unscoped().Delete(&models, id).Error
+	db := r.GetDB(ctx)
+	cond, err := r.primaryKeyCondition(db, id)
+	if err != nil {
+		return err
+	}
+	return db.Unscoped().Where(cond).Delete(&models).Error
 }
 
 // FindOne: Find single entity by any condition using scopes
