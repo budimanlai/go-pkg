@@ -22,7 +22,7 @@ package main
 
 import (
     "fmt"
-    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/validator"
 )
 
 type User struct {
@@ -70,9 +70,9 @@ Complete user registration with validation:
 package main
 
 import (
-    "github.com/Volta-Global/go-pkg/i18n"
-    "github.com/Volta-Global/go-pkg/response"
-    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/i18n"
+    "github.com/budimanlai/go-pkg/response"
+    "github.com/budimanlai/go-pkg/validator"
     "github.com/gofiber/fiber/v2"
     "log"
 )
@@ -548,7 +548,7 @@ package main
 
 import (
     "testing"
-    "github.com/Volta-Global/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/validator"
 )
 
 func TestUserValidation(t *testing.T) {

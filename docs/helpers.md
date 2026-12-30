@@ -12,10 +12,10 @@ The `helpers` package provides a collection of utility functions for common oper
 
 ## Installation
 
-This package is part of `github.com/Volta-Global/go-pkg`. Import it as:
+This package is part of `github.com/budimanlai/go-pkg`. Import it as:
 
 ```go
-import "github.com/Volta-Global/go-pkg/helpers"
+import "github.com/budimanlai/go-pkg/helpers"
 ```
 
 ## API Reference

@@ -13,10 +13,10 @@ The `logger` package provides simple logging utilities for Go applications with 
 
 ## Installation
 
-This package is part of `github.com/Volta-Global/go-pkg`. Import it as:
+This package is part of `github.com/budimanlai/go-pkg`. Import it as:
 
 ```go
-import "github.com/Volta-Global/go-pkg/logger"
+import "github.com/budimanlai/go-pkg/logger"
 ```
 
 ## Configuration
@@ -187,7 +187,7 @@ logger.Fatalf("Failed to load config: %v", err)
 ```go
 package main
 
-import "github.com/Volta-Global/go-pkg/logger"
+import "github.com/budimanlai/go-pkg/logger"
 
 func main() {
     logger.Printf("Application started")

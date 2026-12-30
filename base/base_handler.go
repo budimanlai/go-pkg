@@ -3,8 +3,8 @@ package base
 import (
 	"strconv"
 
-	response "github.com/Volta-Global/go-pkg/response"
-	"github.com/Volta-Global/go-pkg/validator"
+	response "github.com/budimanlai/go-pkg/response"
+	"github.com/budimanlai/go-pkg/validator"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jinzhu/copier"
 )

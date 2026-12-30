@@ -135,8 +135,8 @@ if err := validator.ValidateStruct(user); err != nil {
 
 ```go
 import (
-    "github.com/Volta-Global/go-pkg/validator"
-    "github.com/Volta-Global/go-pkg/response"
+    "github.com/budimanlai/go-pkg/validator"
+    "github.com/budimanlai/go-pkg/response"
     "github.com/gofiber/fiber/v2"
 )
 

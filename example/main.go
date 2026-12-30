@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/Volta-Global/go-pkg/storage"
+	"github.com/budimanlai/go-pkg/storage"
 )
 
 func main() {
