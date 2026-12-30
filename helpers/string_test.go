@@ -1,7 +1,9 @@
 package helpers
 
 import (
+	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -89,4 +91,44 @@ func TestNormalizePhoneNumber_EdgeCases1(t *testing.T) {
 			t.Errorf("Expected %s, got %s", expected, result)
 		}
 	})
+}
+
+// Regression: generator harus memakai crypto/rand; panjang & charset tetap.
+func TestGenerateRandom_CryptoCharsetLengthUnique(t *testing.T) {
+	for _, n := range []int{0, 1, 6, 32, 64} {
+		if got := GenerateRandomString(n); len(got) != n || strings.Trim(got, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {
+			t.Errorf("GenerateRandomString(%d) = %q", n, got)
+		}
+		if got := GenerateRandomNumberString(n); len(got) != n || strings.Trim(got, "0123456789") != "" {
+			t.Errorf("GenerateRandomNumberString(%d) = %q", n, got)
+		}
+	}
+	// Dengan math/rand yang di-seed UnixNano, panggilan paralel pada
+	// timestamp sama menghasilkan string identik.
+	seen := map[string]bool{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for i := 0; i < 200; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s := GenerateRandomString(24)
+			mu.Lock()
+			defer mu.Unlock()
+			if seen[s] {
+				t.Errorf("duplikat: %s", s)
+			}
+			seen[s] = true
+		}()
+	}
+	wg.Wait()
+	// Sumber harus crypto/rand: kedua fungsi tidak boleh memakai rand.NewSource.
+	src, _ := os.ReadFile("string.go")
+	body := string(src)
+	for _, fn := range []string{"func GenerateRandomString", "func GenerateRandomNumberString"} {
+		i := strings.Index(body, fn)
+		if strings.Contains(body[i:i+300], "rand.NewSource") {
+			t.Errorf("%s memakai math/rand", fn)
+		}
+	}
 }

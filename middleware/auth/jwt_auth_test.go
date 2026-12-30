@@ -3,6 +3,7 @@ package auth
 import (
 	"io"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -587,4 +588,57 @@ func TestSetSecretKeyConcurrent(t *testing.T) {
 
 	// Test should not panic or race
 	t.Log("Concurrent access test passed")
+}
+
+// Regression: RLock bersarang (Middleware -> parseToken -> GetSecretKey) +
+// SetSecretKey konkuren menyebabkan deadlock permanen.
+func TestJWTAuth_Middleware_NoDeadlockOnSecretRotation(t *testing.T) {
+	secret := "test-secret-key"
+	jwtAuth := NewJWTAuth(JWTConfig{SecretKey: secret})
+	app := fiber.New()
+	app.Use(jwtAuth.Middleware())
+	app.Get("/", func(c *fiber.Ctx) error { return c.SendString("ok") })
+	token := generateTestToken(secret, jwt.MapClaims{"sub": "1", "exp": time.Now().Add(time.Hour).Unix()}, "HS256")
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					jwtAuth.SetSecretKey(secret)
+				}
+			}
+		}()
+		var rw sync.WaitGroup
+		for i := 0; i < 8; i++ {
+			rw.Add(1)
+			go func() {
+				defer rw.Done()
+				for j := 0; j < 300; j++ {
+					req := httptest.NewRequest("GET", "/", nil)
+					req.Header.Set("Authorization", "Bearer "+token)
+					resp, err := app.Test(req, -1)
+					if err == nil {
+						resp.Body.Close()
+					}
+				}
+			}()
+		}
+		rw.Wait()
+		close(stop)
+		wg.Wait()
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("deadlock: middleware JWT menggantung saat SetSecretKey konkuren")
+	}
 }

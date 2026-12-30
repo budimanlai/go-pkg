@@ -97,10 +97,10 @@ func (j *JWTAuth) Middleware() fiber.Handler {
 			})
 		}
 
-		// Parse and validate token with read lock
-		j.mu.RLock()
+		// Parse and validate token. Jangan memegang j.mu di sini: parseToken
+		// memanggil GetSecretKey() yang mengambil RLock sendiri; RLock bersarang
+		// + SetSecretKey yang menunggu = deadlock.
 		token, err := j.parseToken(tokenString)
-		j.mu.RUnlock()
 
 		if err != nil || !token.Valid {
 			if j.config.ErrorHandler != nil {

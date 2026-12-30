@@ -1,7 +1,9 @@
 package helpers
 
 import (
+	crand "crypto/rand"
 	"fmt"
+	"math/big"
 	"math/rand"
 	"regexp"
 	"strings"
@@ -140,12 +142,7 @@ func GenerateRandomString(length int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyz" +
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	seededRand := rand.New(rand.NewSource(time.Now().UnixNano()))
-	b := make([]byte, length)
-	for i := range b {
-		b[i] = charset[seededRand.Intn(len(charset))]
-	}
-	return string(b)
+	return randomFromCharset(charset, length)
 }
 
 // GenerateRandomNumberString generates a random numeric string of the specified length.
@@ -164,10 +161,24 @@ func GenerateRandomString(length int) string {
 func GenerateRandomNumberString(length int) string {
 	const charset = "0123456789"
 
-	seededRand := rand.New(rand.NewSource(time.Now().UnixNano()))
+	return randomFromCharset(charset, length)
+}
+
+// randomFromCharset membangun string acak dari charset memakai crypto/rand
+// (tanpa modulo bias). Panic bila sumber entropi OS gagal, agar tidak
+// pernah mengembalikan nilai yang bisa ditebak.
+func randomFromCharset(charset string, length int) string {
+	if length <= 0 {
+		return ""
+	}
+	n := big.NewInt(int64(len(charset)))
 	b := make([]byte, length)
 	for i := range b {
-		b[i] = charset[seededRand.Intn(len(charset))]
+		v, err := crand.Int(crand.Reader, n)
+		if err != nil {
+			panic("helpers: crypto/rand gagal: " + err.Error())
+		}
+		b[i] = charset[v.Int64()]
 	}
 	return string(b)
 }
