@@ -1,4 +1,4 @@
-v3.0.4 (unreleased)
+v3.0.4
 Security fixes from audit review-2612300829 (Critical + High findings).
 - base: SQL injection via the :id route parameter fixed. FindByID, Delete and
   ForceDelete bind the id as a parameter on the primary key instead of passing it
