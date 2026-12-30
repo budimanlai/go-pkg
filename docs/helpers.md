@@ -202,17 +202,16 @@ func NormalizePhoneNumber(phone string) string
 Normalizes phone numbers to international format without the + prefix.
 
 **Rules:**
-- Removes + prefix if present
-- Converts leading 0 to 62 (Indonesia)
-- Adds 62 prefix if no country code detected
-- Supports country codes: 62 (Indonesia), 1 (US), 65 (Singapore)
+- Removes every non-digit character (`+`, spaces, `-`, `.`, parentheses, letters)
+- Replaces a leading `08` with `628` (Indonesian mobile numbers)
+- Leaves every other number unchanged; no country code is added when none is present
 
 **Example:**
 ```go
 // Indonesia
 helpers.NormalizePhoneNumber("+628123456789") // "628123456789"
 helpers.NormalizePhoneNumber("08123456789")   // "628123456789"
-helpers.NormalizePhoneNumber("8123456789")    // "628123456789"
+helpers.NormalizePhoneNumber("8123456789")    // "8123456789" (no country code added)
 
 // Singapore
 helpers.NormalizePhoneNumber("+658123456789") // "658123456789"

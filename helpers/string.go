@@ -106,8 +106,8 @@ func GenerateUniqueID() string {
 //
 // Examples:
 //
-//	NormalizePhoneNumber("+62-812-3456-789")  // Returns: 6281234567890
-//	NormalizePhoneNumber("0812-3456-789")     // Returns: 6281234567890
+//	NormalizePhoneNumber("+62-812-3456-789")  // Returns: 628123456789
+//	NormalizePhoneNumber("0812-3456-789")     // Returns: 628123456789
 //	NormalizePhoneNumber("812-3456-789")      // Returns: 8123456789
 //	NormalizePhoneNumber("+1-202-555-1234")   // Returns: 12025551234
 func NormalizePhoneNumber(phone string) string {
