@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/gofiber/fiber/v2"
@@ -174,8 +175,11 @@ func (m *I18nManager) TranslateWithConfig(lang string, c *i18n.LocalizeConfig) s
 		m.mu.Lock()
 		// cek ulang: goroutine lain mungkin sudah mengisi
 		if localizer, ok = m.Localizer[lang]; !ok {
-			localizer = i18n.NewLocalizer(m.Bundle, lang)
-			m.Localizer[lang] = localizer
+			// Kunci hidup lebih lama dari panggilan: salin agar tidak mengalias
+			// buffer request Fiber yang dipakai ulang.
+			key := strings.Clone(lang)
+			localizer = i18n.NewLocalizer(m.Bundle, key)
+			m.Localizer[key] = localizer
 		}
 		m.mu.Unlock()
 	}

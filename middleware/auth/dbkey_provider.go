@@ -25,14 +25,21 @@ func NewDbKeyProvider(db *gorm.DB) BaseKey {
 	}
 }
 
-// Remove removes the given key from the database.
+// Remove revokes the given key by setting its status to "inactive".
+// The row is kept (soft delete); IsExists and GetValue only accept active keys,
+// so the key stops working immediately. Removing an unknown key is not an error.
 func (dk *DbKeyProvider) Remove(key string) error {
-	return nil
+	return dk.db.Model(&ApiKey{}).
+		Where("api_key = ?", key).
+		Update("status", "inactive").Error
 }
 
-// RemoveAll removes all keys from the database.
+// RemoveAll revokes every key by setting its status to "inactive".
+// Rows are kept (soft delete); no key is accepted afterwards.
 func (dk *DbKeyProvider) RemoveAll() error {
-	return nil
+	return dk.db.Model(&ApiKey{}).
+		Where("status <> ?", "inactive").
+		Update("status", "inactive").Error
 }
 
 // IsExists checks if the given key exists in the database.

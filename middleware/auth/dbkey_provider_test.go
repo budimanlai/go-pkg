@@ -391,3 +391,42 @@ func TestDbApiKey_GormModel(t *testing.T) {
 	var apiKey ApiKey
 	db.Where("api_key = ?", "api-key-1").First(&apiKey)
 }
+
+// Regression: Remove/RemoveAll dulu no-op yang mengembalikan nil sehingga key tetap valid.
+func TestDbKeyProvider_Remove_RevokesKey(t *testing.T) {
+	db := setupTestDB(t)
+	p := NewDbKeyProvider(db)
+	for _, k := range []string{"k1", "k2"} {
+		if err := p.Add(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.Remove("k1"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if p.IsExists("k1") {
+		t.Error("k1 masih valid setelah Remove")
+	}
+	if _, err := p.GetValue("k1"); err == nil {
+		t.Error("GetValue k1 masih berhasil setelah Remove")
+	}
+	if !p.IsExists("k2") {
+		t.Error("Remove k1 ikut menonaktifkan k2")
+	}
+	if err := p.Remove("tidak-ada"); err != nil {
+		t.Errorf("Remove key tak dikenal harus nil, got %v", err)
+	}
+}
+
+func TestDbKeyProvider_RemoveAll_RevokesAll(t *testing.T) {
+	db := setupTestDB(t)
+	p := NewDbKeyProvider(db)
+	_ = p.Add("k1")
+	_ = p.Add("k2")
+	if err := p.RemoveAll(); err != nil {
+		t.Fatalf("RemoveAll: %v", err)
+	}
+	if p.IsExists("k1") || p.IsExists("k2") {
+		t.Error("key masih valid setelah RemoveAll")
+	}
+}

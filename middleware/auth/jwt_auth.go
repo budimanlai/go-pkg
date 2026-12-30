@@ -59,6 +59,10 @@ var (
 
 	// ErrJWTInvalid indicates that JWT token is invalid
 	ErrJWTInvalid = errors.New("invalid or expired JWT")
+
+	// ErrJWTEmptySecret indicates that the secret key is empty, so tokens can
+	// neither be validated nor issued (an empty HMAC key is forgeable by anyone).
+	ErrJWTEmptySecret = errors.New("jwt: secret key must not be empty")
 )
 
 // NewJWTAuth creates a new instance of JWTAuth middleware.
@@ -201,7 +205,11 @@ func (j *JWTAuth) parseToken(tokenString string) (*jwt.Token, error) {
 		if token.Method.Alg() != j.config.SigningMethod {
 			return nil, errors.New("unexpected signing method")
 		}
-		return []byte(j.GetSecretKey()), nil
+		secret := j.GetSecretKey()
+		if strings.TrimSpace(secret) == "" {
+			return nil, ErrJWTEmptySecret
+		}
+		return []byte(secret), nil
 	})
 
 	return token, err
@@ -246,8 +254,13 @@ func (j *JWTAuth) GenerateToken(userToken string) (string, error) {
 		"iss": j.config.Issuer,
 	}
 
+	secret := j.GetSecretKey()
+	if strings.TrimSpace(secret) == "" {
+		return "", ErrJWTEmptySecret
+	}
+
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString([]byte(j.GetSecretKey()))
+	tokenString, err := token.SignedString([]byte(secret))
 	if err != nil {
 		return "", err
 	}

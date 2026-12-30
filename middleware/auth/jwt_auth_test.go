@@ -52,8 +52,8 @@ func TestNewJWTAuth(t *testing.T) {
 		t.Errorf("Expected default AuthScheme 'Bearer', got '%s'", jwtAuth.config.AuthScheme)
 	}
 
-	if jwtAuth.config.ContextKey != "user" {
-		t.Errorf("Expected default ContextKey 'user', got '%s'", jwtAuth.config.ContextKey)
+	if jwtAuth.config.ContextKey != "claims" {
+		t.Errorf("Expected default ContextKey 'claims', got '%s'", jwtAuth.config.ContextKey)
 	}
 }
 
@@ -640,5 +640,28 @@ func TestJWTAuth_Middleware_NoDeadlockOnSecretRotation(t *testing.T) {
 	case <-done:
 	case <-time.After(20 * time.Second):
 		t.Fatal("deadlock: middleware JWT menggantung saat SetSecretKey konkuren")
+	}
+}
+
+// Regression: SecretKey kosong dulu diterima (token bisa dipalsukan dengan key kosong).
+func TestJWTAuth_EmptySecret_Rejected(t *testing.T) {
+	for _, secret := range []string{"", "   "} {
+		j := NewJWTAuth(JWTConfig{SecretKey: secret})
+		if _, err := j.GenerateToken("u"); err != ErrJWTEmptySecret {
+			t.Errorf("GenerateToken secret=%q: err=%v", secret, err)
+		}
+		app := fiber.New()
+		app.Use(j.Middleware())
+		app.Get("/", func(c *fiber.Ctx) error { return c.SendString("ok") })
+		forged := generateTestToken(secret, jwt.MapClaims{"sub": "x", "exp": time.Now().Add(time.Hour).Unix()}, "HS256")
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Header.Set("Authorization", "Bearer "+forged)
+		resp, err := app.Test(req, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 401 {
+			t.Errorf("token palsu dengan secret %q diterima: status %d", secret, resp.StatusCode)
+		}
 	}
 }
