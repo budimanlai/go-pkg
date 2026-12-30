@@ -373,8 +373,10 @@ keyProvider.Add("new-api-key-789")
 // Remove compromised key
 keyProvider.Remove("compromised-key-123")
 
-// JWT secret key rotation
-jwtAuth.SetSecretKey("new-secret-key")
+// JWT secret key rotation (an empty key is rejected with auth.ErrJWTEmptySecret)
+if err := jwtAuth.SetSecretKey("new-secret-key"); err != nil {
+    log.Println(err)
+}
 ```
 
 ### Database Sync

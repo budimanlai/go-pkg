@@ -438,6 +438,14 @@ With custom error handler, you can customize the response format.
 
 ### `NewJWTAuth(config JWTConfig) *JWTAuth`
 Creates a new instance of JWTAuth middleware.
+Panics with `auth.ErrJWTEmptySecret` when `SecretKey` is empty or whitespace only
+(since v3.0.4), so a missing secret stops the application at start-up instead of
+accepting tokens signed with an empty key.
+
+### `SetSecretKey(secretKey string) error`
+Replaces the secret key at runtime (safe to call while requests are being served).
+Returns `auth.ErrJWTEmptySecret` and keeps the current key when the new key is
+empty or whitespace only.
 
 ### `Middleware() fiber.Handler`
 Returns Fiber middleware handler.
