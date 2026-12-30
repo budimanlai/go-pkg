@@ -1,8 +1,10 @@
 package base
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/gob"
+	"errors"
 	"fmt"
 	"reflect"
 	"time"
@@ -11,14 +13,60 @@ import (
 	"gorm.io/gorm"
 )
 
+// ErrCacheInvalidation is returned (wrapped) by write operations of the cached
+// repository when the database write succeeded but the Redis entry could not
+// be invalidated. The data is stored; the cache may serve the old value until
+// its TTL expires. Check with errors.Is(err, base.ErrCacheInvalidation).
+var ErrCacheInvalidation = errors.New("base: cache invalidation failed")
+
+type noCacheKey struct{}
+
+// WithoutCache returns a context that makes the cached repository read from
+// the database instead of Redis (and not populate the cache). Use it for
+// read-modify-write flows, where the value read is written back.
+// BaseHandler.Update uses it automatically.
+func WithoutCache(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noCacheKey{}, true)
+}
+
+func cacheBypassed(ctx context.Context) bool {
+	v, _ := ctx.Value(noCacheKey{}).(bool)
+	return v
+}
+
+// setIfVersionScript stores the entity only if the invalidation version of
+// the key is unchanged since the reader looked it up before querying the
+// database. A write that invalidated the key in the meantime bumps the
+// version, so the reader's (possibly stale) copy is discarded.
+//
+// KEYS[1] = data key, KEYS[2] = version key
+// ARGV[1] = expected version ("" when absent), ARGV[2] = data, ARGV[3] = TTL ms
+var setIfVersionScript = redis.NewScript(`
+local v = redis.call('GET', KEYS[2])
+if v == false then v = '' end
+if v == ARGV[1] then
+  redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+  return 1
+end
+return 0
+`)
+
 type cachedRepository[E any, M any] struct {
 	next BaseRepository[E, M]
 	rdb  *redis.Client
 	ttl  time.Duration
 }
 
+// getKey returns the data key. The {...} hash tag keeps the data key and its
+// version key in the same Redis Cluster slot. "v2" marks the gob format
+// (entries written as JSON by older versions are simply ignored).
 func (r *cachedRepository[E, M]) getKey(id any) string {
-	return fmt.Sprintf("cache:entity:%T:%v", *new(E), id)
+	return fmt.Sprintf("cache:entity:v2:{%T:%v}", *new(E), id)
+}
+
+// getVersionKey returns the key holding the invalidation counter for id.
+func (r *cachedRepository[E, M]) getVersionKey(id any) string {
+	return r.getKey(id) + ":ver"
 }
 
 // Helper untuk mengambil ID dari Generic Struct menggunakan Reflection
@@ -42,48 +90,117 @@ func (r *cachedRepository[E, M]) getIDFromEntity(entity any) (any, bool) {
 	return nil, false
 }
 
+// encodeEntity serialises the entity with gob. Unlike JSON, gob ignores
+// `json:"-"` tags, so hidden fields (e.g. Password) survive a cache round
+// trip and are not wiped by a later Update.
+func encodeEntity[E any](entity *E) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := gob.NewEncoder(&buf).Encode(entity); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func decodeEntity[E any](data []byte) (*E, error) {
+	var entity E
+	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&entity); err != nil {
+		return nil, err
+	}
+	return &entity, nil
+}
+
+// invalidate bumps the version keys (so in-flight readers cannot store an
+// older copy) and then deletes the data keys. Version first, then delete:
+// the other order lets a reader store stale data between the two commands.
+func (r *cachedRepository[E, M]) invalidate(ctx context.Context, ids ...any) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	// The database write already happened: do not skip invalidation because
+	// the request context was cancelled.
+	ctx = context.WithoutCancel(ctx)
+
+	verTTL := r.ttl + time.Minute
+	_, err := r.rdb.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for _, id := range ids {
+			pipe.Incr(ctx, r.getVersionKey(id))
+			pipe.PExpire(ctx, r.getVersionKey(id), verTTL)
+		}
+		for _, id := range ids {
+			pipe.Del(ctx, r.getKey(id))
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrCacheInvalidation, err)
+	}
+	return nil
+}
+
+// invalidateAfterWrite invalidates now and, when the write ran inside
+// WithTransaction, once more after the transaction commits. Without the
+// second step a reader outside the transaction could cache the old committed
+// row between the write and the commit.
+func (r *cachedRepository[E, M]) invalidateAfterWrite(ctx context.Context, ids ...any) error {
+	if err := r.invalidate(ctx, ids...); err != nil {
+		return err
+	}
+	if ExtractTx(ctx) != nil {
+		registerAfterCommit(ctx, func() error {
+			return r.invalidate(ctx, ids...)
+		})
+	}
+	return nil
+}
+
 func (r *cachedRepository[E, M]) GetDB(ctx context.Context) *gorm.DB {
 	return r.next.GetDB(ctx)
 }
 
-// PERBAIKAN: Tambahkan parameter scopes ...func
 func (r *cachedRepository[E, M]) FindByID(ctx context.Context, id any, scopes ...func(*gorm.DB) *gorm.DB) (*E, error) {
-	// 1. SAFETY CHECK: Jika ada scopes (filter/preload), JANGAN pakai cache.
-	// Karena cache key kita cuma based on ID.
-	// Nanti bahaya kalau data preload tercampur dengan data polos.
-	if len(scopes) > 0 {
+	// 1. Bypass cache when:
+	//    - scopes are given (filter/preload; the key is only based on the ID),
+	//    - running inside a transaction (data may be uncommitted or rolled back),
+	//    - the caller asked for fresh data (WithoutCache).
+	if len(scopes) > 0 || ExtractTx(ctx) != nil || cacheBypassed(ctx) {
 		return r.next.FindByID(ctx, id, scopes...)
 	}
 
-	// 2. Logic Cache Standar (Hanya jalan kalau query polos by ID)
 	key := r.getKey(id)
-	val, err := r.rdb.Get(ctx, key).Result()
+	verKey := r.getVersionKey(id)
 
-	if err == nil {
-		var entity E
-		if err := json.Unmarshal([]byte(val), &entity); err == nil {
-			return &entity, nil
+	// 2. Cache hit
+	if data, err := r.rdb.Get(ctx, key).Bytes(); err == nil {
+		if entity, err := decodeEntity[E](data); err == nil {
+			return entity, nil
 		}
 	}
 
-	// 3. Cache MISS -> Panggil Repo Asli
-	entity, err := r.next.FindByID(ctx, id) // scopes kosong
+	// 3. Remember the invalidation version BEFORE reading the database.
+	version, verErr := r.rdb.Get(ctx, verKey).Result()
+	if errors.Is(verErr, redis.Nil) {
+		version, verErr = "", nil
+	}
+
+	// 4. Cache MISS -> repository
+	entity, err := r.next.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	// 4. Set Cache
-	if entity != nil {
-		go func() {
-			data, _ := json.Marshal(entity)
-			r.rdb.Set(context.Background(), key, data, r.ttl)
-		}()
+	// 5. Store synchronously, before the caller can modify the entity, and
+	//    only if no write invalidated the key in the meantime. Cache errors
+	//    are not fatal: the data came from the database.
+	if entity != nil && verErr == nil {
+		if data, err := encodeEntity(entity); err == nil {
+			_ = setIfVersionScript.Run(ctx, r.rdb, []string{key, verKey},
+				version, data, r.ttl.Milliseconds()).Err()
+		}
 	}
 
 	return entity, nil
 }
 
-// Method lain tetap sama (Pastikan signature-nya match interface)
 func (r *cachedRepository[E, M]) Create(ctx context.Context, entity *E) error {
 	return r.next.Create(ctx, entity)
 }
@@ -92,8 +209,7 @@ func (r *cachedRepository[E, M]) UpdateFields(ctx context.Context, id any, field
 	if err := r.next.UpdateFields(ctx, id, fields); err != nil {
 		return err
 	}
-	r.rdb.Del(context.Background(), r.getKey(id))
-	return nil
+	return r.invalidateAfterWrite(ctx, id)
 }
 
 func (r *cachedRepository[E, M]) Update(ctx context.Context, entity *E) error {
@@ -102,8 +218,7 @@ func (r *cachedRepository[E, M]) Update(ctx context.Context, entity *E) error {
 	}
 
 	if id, ok := r.getIDFromEntity(entity); ok {
-		// Jika ketemu ID-nya, hapus cache!
-		r.rdb.Del(context.Background(), r.getKey(id))
+		return r.invalidateAfterWrite(ctx, id)
 	}
 	return nil
 }
@@ -112,8 +227,7 @@ func (r *cachedRepository[E, M]) Delete(ctx context.Context, id any) error {
 	if err := r.next.Delete(ctx, id); err != nil {
 		return err
 	}
-	r.rdb.Del(context.Background(), r.getKey(id))
-	return nil
+	return r.invalidateAfterWrite(ctx, id)
 }
 
 func (r *cachedRepository[E, M]) FindAll(ctx context.Context, page, limit int, scopes ...func(*gorm.DB) *gorm.DB) (PaginationResult[E], error) {
@@ -124,16 +238,14 @@ func (r *cachedRepository[E, M]) Restore(ctx context.Context, id any) error {
 	if err := r.next.Restore(ctx, id); err != nil {
 		return err
 	}
-	r.rdb.Del(context.Background(), r.getKey(id)) // Invalidate
-	return nil
+	return r.invalidateAfterWrite(ctx, id)
 }
 
 func (r *cachedRepository[E, M]) ForceDelete(ctx context.Context, id any) error {
 	if err := r.next.ForceDelete(ctx, id); err != nil {
 		return err
 	}
-	r.rdb.Del(context.Background(), r.getKey(id)) // Invalidate
-	return nil
+	return r.invalidateAfterWrite(ctx, id)
 }
 
 func (r *cachedRepository[E, M]) FindOne(ctx context.Context, scopes ...func(*gorm.DB) *gorm.DB) (*E, error) {
@@ -149,22 +261,8 @@ func (r *cachedRepository[E, M]) DeleteBatch(ctx context.Context, ids []any) err
 	if err := r.next.DeleteBatch(ctx, ids); err != nil {
 		return err
 	}
-	// Invalidate cache for all deleted IDs
-	go func() {
-		if len(ids) == 0 {
-			return
-		}
-
-		// Kumpulkan semua keys dulu
-		keys := make([]string, len(ids))
-		for i, id := range ids {
-			keys[i] = r.getKey(id)
-		}
-
-		// Hapus sekaligus (pipeline/variadic)
-		r.rdb.Del(context.Background(), keys...)
-	}()
-	return nil
+	// Invalidate all deleted IDs synchronously.
+	return r.invalidateAfterWrite(ctx, ids...)
 }
 
 func (r *cachedRepository[E, M]) Count(ctx context.Context, scopes ...func(*gorm.DB) *gorm.DB) (int64, error) {

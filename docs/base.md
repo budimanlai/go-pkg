@@ -668,7 +668,26 @@ Redis caching is applied automatically by the factory when `EnableCache: true`.
 | `Restore(id)` | — | Yes |
 | `ForceDelete(id)` | — | Yes |
 
-Cache key format: `cache:entity:<TypeName>:<id>`
+Cache key format: `cache:entity:v2:{<TypeName>:<id>}` (data, gob-encoded) and
+`cache:entity:v2:{<TypeName>:<id>}:ver` (invalidation counter).
+
+Consistency rules (since v3.0.4):
+
+- Entities are stored with `encoding/gob`, so fields tagged `json:"-"` (e.g.
+  `Password`) are kept on a cache hit. Entity types must be gob-encodable;
+  if encoding fails the entity is simply not cached.
+- The cache is populated synchronously and only if no write invalidated the key
+  while the row was being read, so a concurrent reader cannot put an old copy
+  back after an update.
+- Inside a transaction (`WithTransaction` / `InjectTx`) `FindByID` bypasses the
+  cache entirely. Writes inside `WithTransaction` invalidate immediately and
+  again after commit. (With a transaction injected manually via `InjectTx` only
+  the immediate invalidation is possible.)
+- `base.WithoutCache(ctx)` forces `FindByID` to read from the database; use it
+  for read-modify-write code. `BaseHandler.Update` already does.
+- If invalidation fails after a successful database write, the method returns
+  an error wrapping `base.ErrCacheInvalidation` (the data is stored; the old
+  value may stay cached until the TTL expires).
 
 ---
 

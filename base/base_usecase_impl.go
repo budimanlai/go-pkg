@@ -2,9 +2,49 @@ package base
 
 import (
 	"context"
+	"errors"
+	"sync"
 
 	"gorm.io/gorm"
 )
+
+type afterCommitKey struct{}
+
+// afterCommitHooks collects functions to run once WithTransaction commits
+// (e.g. cache invalidation of rows written inside the transaction).
+type afterCommitHooks struct {
+	mu  sync.Mutex
+	fns []func() error
+}
+
+// registerAfterCommit schedules fn to run after the transaction started by
+// WithTransaction commits. It reports false when ctx does not come from
+// WithTransaction (e.g. a transaction injected manually with InjectTx).
+func registerAfterCommit(ctx context.Context, fn func() error) bool {
+	hooks, ok := ctx.Value(afterCommitKey{}).(*afterCommitHooks)
+	if !ok {
+		return false
+	}
+	hooks.mu.Lock()
+	hooks.fns = append(hooks.fns, fn)
+	hooks.mu.Unlock()
+	return true
+}
+
+func (h *afterCommitHooks) run() error {
+	h.mu.Lock()
+	fns := h.fns
+	h.fns = nil
+	h.mu.Unlock()
+
+	var errs []error
+	for _, fn := range fns {
+		if err := fn(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
 
 type baseUseaseImpl[E any] struct {
 	Repo DomainRepository[E]
@@ -26,11 +66,21 @@ func (s *baseUseaseImpl[E]) GetDB() *gorm.DB {
 }
 
 // --- Transaction Helper ---
+//
+// WithTransaction runs fn inside a database transaction. Cache entries of
+// rows written by a cached repository inside fn are invalidated again after
+// the commit; if that fails the (already committed) call returns an error
+// wrapping ErrCacheInvalidation.
 func (s *baseUseaseImpl[E]) WithTransaction(ctx context.Context, fn func(context.Context) error) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		txCtx := InjectTx(ctx, tx)
+	hooks := &afterCommitHooks{}
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		txCtx := InjectTx(context.WithValue(ctx, afterCommitKey{}, hooks), tx)
 		return fn(txCtx)
 	})
+	if err != nil {
+		return err
+	}
+	return hooks.run()
 }
 
 // --- Standard CRUD (Simple Delegation) ---

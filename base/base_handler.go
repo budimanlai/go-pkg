@@ -89,8 +89,10 @@ func (h *BaseHandler[E, C, U]) Create(c fiber.Ctx) error {
 func (h *BaseHandler[E, C, U]) Update(c fiber.Ctx) error {
 	id := c.Params("id")
 
-	// 1. Cek eksistensi data
-	existing, err := h.Service.FindByID(c.Context(), id)
+	// 1. Cek eksistensi data.
+	// Read-modify-write: baca langsung dari database (bukan cache), karena
+	// seluruh kolom entity akan ditulis ulang oleh Update (Save).
+	existing, err := h.Service.FindByID(WithoutCache(c.Context()), id)
 	if err != nil || existing == nil {
 		return response.ErrorI18n(c, fiber.StatusNotFound, "app.error.not_found", nil)
 	}
