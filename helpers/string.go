@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	cryptorand "crypto/rand"
 	"fmt"
 	"math/rand"
 	"regexp"
@@ -125,6 +126,8 @@ func NormalizePhoneNumber(phone string) string {
 
 // GenerateRandomString generates a random alphanumeric string of the specified length.
 // The string consists of uppercase letters, lowercase letters, and digits.
+// Characters are drawn from crypto/rand, so the result is suitable for
+// tokens and API keys.
 //
 // Parameters:
 //   - length: Desired length of the random string
@@ -140,16 +143,11 @@ func GenerateRandomString(length int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyz" +
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	seededRand := rand.New(rand.NewSource(time.Now().UnixNano()))
-	b := make([]byte, length)
-	for i := range b {
-		b[i] = charset[seededRand.Intn(len(charset))]
-	}
-	return string(b)
+	return secureRandomFromCharset(length, charset)
 }
 
 // GenerateRandomNumberString generates a random numeric string of the specified length.
-// The string consists only of digits (0-9).
+// The string consists only of digits (0-9), drawn from crypto/rand.
 //
 // Parameters:
 //   - length: Desired length of the random numeric string
@@ -164,10 +162,37 @@ func GenerateRandomString(length int) string {
 func GenerateRandomNumberString(length int) string {
 	const charset = "0123456789"
 
-	seededRand := rand.New(rand.NewSource(time.Now().UnixNano()))
+	return secureRandomFromCharset(length, charset)
+}
+
+// secureRandomFromCharset returns a string of the given length whose
+// characters are drawn uniformly from charset using crypto/rand.
+// Bytes that would introduce modulo bias are rejected. charset must be
+// non-empty and at most 256 bytes long. It panics if length is negative,
+// matching the behaviour of make([]byte, length).
+func secureRandomFromCharset(length int, charset string) string {
+	n := len(charset)
+	// Largest multiple of n that fits in a byte; values >= limit are rejected.
+	limit := 256 - (256 % n)
+
 	b := make([]byte, length)
-	for i := range b {
-		b[i] = charset[seededRand.Intn(len(charset))]
+	buf := make([]byte, length+length/2+8)
+	for i := 0; i < length; {
+		// crypto/rand.Read never returns an error on supported platforms
+		// (Go >= 1.24 crashes the program instead); check anyway.
+		if _, err := cryptorand.Read(buf); err != nil {
+			panic("helpers: crypto/rand unavailable: " + err.Error())
+		}
+		for _, v := range buf {
+			if int(v) >= limit {
+				continue
+			}
+			b[i] = charset[int(v)%n]
+			i++
+			if i == length {
+				break
+			}
+		}
 	}
 	return string(b)
 }

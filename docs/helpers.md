@@ -225,6 +225,9 @@ helpers.NormalizePhoneNumber("+18123456789")  // "18123456789"
 func GenerateRandomString(length int) string
 ```
 Generates a random alphanumeric string of the specified length.
+Characters come from `crypto/rand` (since v3.0.4), so the result is safe to use
+for tokens and API keys. `GenerateRandomNumberString(length)` works the same
+way with digits only.
 
 **Parameters:**
 - `length` (int): Desired length of the random string
